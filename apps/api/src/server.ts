@@ -83,14 +83,23 @@ const transcriber = createTranscriber({
   onAttempt: (a) => logger.info(a, "stt attempt"),
 });
 if (env.STT_PROVIDER === "openrouter") {
-  // Self-test: one second of a 440 Hz tone through each model; logs outcomes only.
+  // Self-test: one second of a 440 Hz tone through each model; no user data.
   const tone = Buffer.alloc(32_000);
   for (let i = 0; i < 16_000; i++)
     tone.writeInt16LE(Math.round(Math.sin((i * 2 * Math.PI * 440) / 16_000) * 8_000), i * 2);
-  for (const model of env.STT_MODELS) {
-    void transcriber({ pcm: tone, keyterms: [], models: [model] }).then(
-      (r) => logger.info({ model: r.model, textLength: r.text.length }, "stt self-test ok"),
-      (err: unknown) =>
+  // One at a time, so the result shows what a single dictation would get.
+  void (async () => {
+    for (const model of env.STT_MODELS) {
+      try {
+        const r = await transcriber({
+          pcm: tone,
+          keyterms: [],
+          models: [model],
+          onPaymentRefused: (m, message) =>
+            logger.warn({ model: m, openRouterMessage: message }, "stt self-test payment refused"),
+        });
+        logger.info({ model: r.model, textLength: r.text.length }, "stt self-test ok");
+      } catch (err) {
         logger.warn(
           {
             model,
@@ -99,9 +108,10 @@ if (env.STT_PROVIDER === "openrouter") {
             status: (err as { status?: number }).status,
           },
           "stt self-test failed",
-        ),
-    );
-  }
+        );
+      }
+    }
+  })();
 }
 
 const openRouter = createOpenRouterClient({ apiKey: env.OPENROUTER_API_KEY, fetchFn: pooledFetch });

@@ -49,6 +49,11 @@ export interface TranscribeRequest {
   keyterms: readonly string[];
   /** Override the model order (live partials use only the first, fastest model). */
   models?: readonly string[];
+  /**
+   * Gets OpenRouter's own words for a 402. Only for requests without user data (the startup
+   * self-test): an error text could quote the request, and user content is never logged.
+   */
+  onPaymentRefused?: (model: string, message: string) => void;
 }
 
 export interface Transcript {
@@ -67,6 +72,32 @@ export interface TranscribeAttempt {
   /** HTTP status, or "timeout" / "network" / "bad_body". */
   outcome: number | "timeout" | "network" | "bad_body";
   ms: number;
+  /** Why OpenRouter answered 402. One of our own words, never its text. */
+  reason?: PaymentReason;
+}
+
+export type PaymentReason =
+  "insufficient_credits" | "needs_more_credit" | "key_limit" | "in_flight" | "other";
+
+/** Sorts a 402 message into a fixed word that is safe to log for any request. */
+export function paymentReason(message: string): PaymentReason {
+  if (/in[- ]flight|concurren|reserv/i.test(message)) return "in_flight";
+  if (/insufficient|never purchased/i.test(message)) return "insufficient_credits";
+  if (/more credits|can only afford/i.test(message)) return "needs_more_credit";
+  if (/limit/i.test(message)) return "key_limit";
+  return "other";
+}
+
+/** OpenRouter's error text, shortened, without links or anything that looks like a key. */
+async function errorMessage(res: Response): Promise<string> {
+  const body = (await res.json().catch(() => undefined)) as
+    { error?: { message?: unknown } } | null | undefined;
+  const message = body?.error?.message;
+  if (typeof message !== "string") return "";
+  return message
+    .replace(/https?:\/\/\S+/g, "[link]")
+    .replace(/sk-[\w-]+/g, "[key]")
+    .slice(0, 300);
 }
 
 /**
@@ -108,8 +139,13 @@ export function createTranscriber(opts: {
         provider: { zdr: true, data_collection: "deny", sort: "latency" },
       };
       const started = Date.now();
-      const report = (outcome: TranscribeAttempt["outcome"]) =>
-        opts.onAttempt?.({ model, outcome, ms: Date.now() - started });
+      const report = (outcome: TranscribeAttempt["outcome"], reason?: PaymentReason) =>
+        opts.onAttempt?.({
+          model,
+          outcome,
+          ms: Date.now() - started,
+          ...(reason ? { reason } : {}),
+        });
       let res: Response;
       try {
         res = await fetchFn(`${opts.baseUrl ?? OPENROUTER_BASE}/audio/transcriptions`, {
@@ -124,6 +160,13 @@ export function createTranscriber(opts: {
       } catch (err) {
         report((err as Error).name === "TimeoutError" ? "timeout" : "network");
         continue; // timeout or network: try the next model
+      }
+      if (res.status === 402) {
+        const message = await errorMessage(res);
+        report(402, paymentReason(message));
+        req.onPaymentRefused?.(model, message);
+        lastStatus = 402;
+        continue;
       }
       report(res.status);
       if (res.status === 401 || res.status === 403) throw new TranscribeError("auth", res.status);
