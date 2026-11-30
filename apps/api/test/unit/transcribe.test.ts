@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { createTranscriber, TranscribeError, wav } from "../../src/lib/openrouter/transcribe";
+import { commitWaitMs } from "@sayvox/client";
+import {
+  attemptTimeoutMs,
+  createTranscriber,
+  TranscribeError,
+  wav,
+} from "../../src/lib/openrouter/transcribe";
 
 const pcm = Buffer.alloc(32_000); // one second of silence
 const ok = (text: string, cost = 0.00001) => Response.json({ text, usage: { cost, seconds: 1 } });
@@ -62,6 +68,14 @@ describe("createTranscriber (OpenRouter /audio/transcriptions)", () => {
     expect(bodyOf(fetchFn, 1)).toMatchObject({ model: models[1], keyterms: ["Zoho", "Zia"] });
     expect(bodyOf(fetchFn, 1)).not.toHaveProperty("language");
     expect(r.model).toBe(models[1]);
+  });
+
+  it("leaves the client time for the fallback model and the Tanglish pass", () => {
+    for (const seconds of [1, 60, 300]) {
+      const bytes = seconds * 32_000;
+      const worst = 2 * attemptTimeoutMs(bytes) + 3_000;
+      expect(commitWaitMs((bytes * 4) / 3)).toBeGreaterThan(worst);
+    }
   });
 
   it("falls back on timeouts and 429, stops on a refused key", async () => {

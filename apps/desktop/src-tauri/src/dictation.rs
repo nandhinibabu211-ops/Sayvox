@@ -115,16 +115,18 @@ fn handle_hotkeys(app: AppHandle, rx: Receiver<HotkeyEvent>) {
         match ev {
             HotkeyEvent::Press | HotkeyEvent::PressTranslate => {
                 let translate = ev == HotkeyEvent::PressTranslate;
-                state.audio.begin();
                 // Read the target app before the overlay appears.
                 let target = crate::active_app::foreground_app_id();
-                overlay::show(&app);
                 overlay::watch_press(&app);
+                // Press goes out before the mic starts, so the page never sees a chunk or a
+                // microphone error for a dictation it hasn't heard of yet.
                 send(DictationEvent::Press {
                     t,
                     app: target,
                     translate,
                 });
+                state.audio.begin();
+                overlay::show(&app);
                 if crate::selection::enabled() {
                     let outbound = state.outbound.clone();
                     std::thread::spawn(move || {

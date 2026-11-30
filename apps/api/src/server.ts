@@ -83,22 +83,25 @@ const transcriber = createTranscriber({
   onAttempt: (a) => logger.info(a, "stt attempt"),
 });
 if (env.STT_PROVIDER === "openrouter") {
-  // Self-test: one second of a 440 Hz tone through the real path; logs outcome only.
+  // Self-test: one second of a 440 Hz tone through each model; logs outcomes only.
   const tone = Buffer.alloc(32_000);
   for (let i = 0; i < 16_000; i++)
     tone.writeInt16LE(Math.round(Math.sin((i * 2 * Math.PI * 440) / 16_000) * 8_000), i * 2);
-  void transcriber({ pcm: tone, keyterms: [] }).then(
-    (r) => logger.info({ model: r.model, textLength: r.text.length }, "stt self-test ok"),
-    (err: unknown) =>
-      logger.warn(
-        {
-          errName: (err as Error).name,
-          kind: (err as { kind?: string }).kind,
-          status: (err as { status?: number }).status,
-        },
-        "stt self-test failed",
-      ),
-  );
+  for (const model of env.STT_MODELS) {
+    void transcriber({ pcm: tone, keyterms: [], models: [model] }).then(
+      (r) => logger.info({ model: r.model, textLength: r.text.length }, "stt self-test ok"),
+      (err: unknown) =>
+        logger.warn(
+          {
+            model,
+            errName: (err as Error).name,
+            kind: (err as { kind?: string }).kind,
+            status: (err as { status?: number }).status,
+          },
+          "stt self-test failed",
+        ),
+    );
+  }
 }
 
 const openRouter = createOpenRouterClient({ apiKey: env.OPENROUTER_API_KEY, fetchFn: pooledFetch });
@@ -155,7 +158,7 @@ const app = buildApp({
       ? {
           upstream: openRouterUpstream(transcriber, {
             partialEveryMs: env.STT_PARTIAL_EVERY_MS,
-            partialModels: env.STT_MODELS.slice(0, 1),
+            partialModels: env.STT_PARTIAL_MODELS,
           }),
         }
       : {}),

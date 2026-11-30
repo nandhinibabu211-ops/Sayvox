@@ -69,6 +69,15 @@ export interface TranscribeAttempt {
   ms: number;
 }
 
+/**
+ * How long one model may take: 5 s plus 1 s per minute of audio. Two models and the Tanglish
+ * pass (3 s) then fit inside the client's commit wait (scribeClient.ts `commitWaitMs`), so the
+ * fallback model's answer still reaches the user.
+ */
+export function attemptTimeoutMs(pcmBytes: number): number {
+  return 5_000 + Math.ceil((pcmBytes / (SAMPLE_RATE * 2) / 60) * 1_000);
+}
+
 export function createTranscriber(opts: {
   apiKey: string | undefined;
   models: readonly string[];
@@ -110,7 +119,7 @@ export function createTranscriber(opts: {
             "content-type": "application/json",
           },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(opts.timeoutMs ?? 10_000),
+          signal: AbortSignal.timeout(opts.timeoutMs ?? attemptTimeoutMs(req.pcm.length)),
         });
       } catch (err) {
         report((err as Error).name === "TimeoutError" ? "timeout" : "network");

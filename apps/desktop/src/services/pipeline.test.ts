@@ -24,6 +24,8 @@ function harness(
     insertMode?: "auto" | "review";
     modePrefs?: ModePrefs;
     blocked?: () => { kind: "error"; message: string } | null;
+    schedule?: (fn: () => void, ms: number) => void;
+    copy?: (text: string) => Promise<void>;
   } = {},
 ) {
   const states: OverlayState[] = [];
@@ -59,7 +61,8 @@ function harness(
     onState: (s) => states.push(s),
     clientVersion: "0.1.0",
     ...(opts.rewrite ? { rewrite: opts.rewrite } : {}),
-    schedule: (fn) => fn(),
+    ...(opts.copy ? { copy: opts.copy } : {}),
+    schedule: opts.schedule ?? ((fn) => fn()),
     ...(opts.insertMode ? { insertMode: () => opts.insertMode! } : {}),
     ...(opts.modePrefs ? { modePrefs: () => opts.modePrefs! } : {}),
     reviewKeys: (on) => reviewKeys.push(on),
@@ -188,6 +191,28 @@ describe("DictationPipeline (US1)", () => {
     await h.p.onEvent({ kind: "press", t: 0 });
     await h.p.onEvent({ kind: "audioError", code: "noDevice" });
     expect(h.states.at(-2)).toMatchObject({ kind: "error", micProblem: "no-device" });
+  });
+
+  it("copies the words and closes the notch when the text can't be pasted", async () => {
+    const copy = vi.fn(async () => {});
+    const h = harness({ insert: "blockedElevated", copy });
+    await h.p.onEvent({ kind: "press", t: 0 });
+    await h.p.onEvent({ kind: "release", t: 1_000, audioSeconds: 0.9 });
+    expect(copy).toHaveBeenCalledWith("So let's meet on Friday.");
+    expect(h.states.at(-2)).toMatchObject({ kind: "blocked", copied: true });
+    expect(h.states.at(-1)).toEqual({ kind: "hidden" });
+  });
+
+  it("a delayed hide never closes the notch of a newer dictation", async () => {
+    const later: (() => void)[] = [];
+    const h = harness({ schedule: (fn) => later.push(fn) });
+    await h.p.onEvent({ kind: "press", t: 0 });
+    await h.p.onEvent({ kind: "release", t: 1_000, audioSeconds: 0.9 });
+    await tick();
+    expect(h.states.at(-1)).toMatchObject({ kind: "inserted" });
+    await h.p.onEvent({ kind: "press", t: 1_200 });
+    for (const fn of later) fn();
+    expect(h.states.at(-1)).toMatchObject({ kind: "listening" });
   });
 
   describe("AI modes (US2)", () => {

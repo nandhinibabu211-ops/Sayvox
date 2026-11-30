@@ -38,4 +38,11 @@ and `GET /api/v1/endpoints/zdr`).
   Live text appears in ~2 s steps instead of word by word.
 - Quality on Tamil-English is unmeasured; if Whisper falls short, put
   `elevenlabs/scribe-v2` first in `STT_MODELS` (configuration, no code change).
+- **Amended 2026-11-30** (owner: choose the best voice model on the OpenRouter key):
+  **`elevenlabs/scribe-v2`** first, `openai/whisper-large-v3-turbo` on failure, and live text
+  stays on Whisper turbo (`STT_PARTIAL_MODELS`). Published Tamil results favour Scribe over
+  Whisper; Chirp 3 scores similarly but costs about four times as much; Nova-3 does badly on
+  Tamil; MAI-Transcribe 2 (about half of Scribe's price, code-switching) has no published
+  Tamil figure. Final text costs about US$0.22 per audio hour instead of 0.012. Not yet
+  measured on our own Tamil-English recordings (T056).
 - Privacy: audio goes to OpenRouter's zero-data-retention providers; the privacy page says so.

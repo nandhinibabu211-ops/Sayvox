@@ -106,7 +106,7 @@ export function mountUsage(
         );
       }),
       !u.billingAvailable && u.planId === "free"
-        ? h("p", { class: "hint" }, "Paid plans are coming soon.")
+        ? h("p", { class: "hint" }, "Sayvox is free for now. Limits reset automatically.")
         : null,
       canCancel(u)
         ? (() => {

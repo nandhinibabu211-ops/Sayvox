@@ -7,7 +7,8 @@
 
 use super::dsp::{downmix, Chunker, Resampler, UtteranceBuffer};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{FromSample, SampleFormat, SizedSample};
+use cpal::{ErrorKind, FromSample, SampleFormat, SizedSample};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 
 /// Where chunks and errors go. A callback (not a channel) so the caller can merge audio
@@ -111,7 +112,23 @@ impl AudioHandle {
     }
 }
 
+/// cpal also reports warnings through the stream's error callback; capture carries on after
+/// them, so they must not end a dictation.
+fn is_warning(kind: ErrorKind) -> bool {
+    matches!(
+        kind,
+        ErrorKind::Xrun | ErrorKind::RealtimeDenied | ErrorKind::DeviceChanged
+    )
+}
+
 fn classify(err: &cpal::Error) -> AudioErrorCode {
+    match err.kind() {
+        ErrorKind::PermissionDenied => return AudioErrorCode::PermissionDenied,
+        ErrorKind::DeviceNotAvailable | ErrorKind::StreamInvalidated => {
+            return AudioErrorCode::DeviceLost
+        }
+        _ => {}
+    }
     let msg = err.to_string().to_lowercase();
     if msg.contains("denied") || msg.contains("permission") || msg.contains("0x80070005") {
         AudioErrorCode::PermissionDenied
@@ -129,6 +146,7 @@ fn build_stream<T>(
     device: &cpal::Device,
     config: cpal::StreamConfig,
     processor: Arc<Mutex<Processor>>,
+    broken: Arc<AtomicBool>,
     out: Emit,
 ) -> Result<cpal::Stream, cpal::Error>
 where
@@ -136,6 +154,7 @@ where
     f32: FromSample<T>,
 {
     let mut scratch: Vec<f32> = Vec::new();
+    let on_error = processor.clone();
     device.build_input_stream::<T, _, _>(
         config,
         move |data: &[T], _info| {
@@ -146,7 +165,15 @@ where
             }
         },
         move |err| {
-            (out)(AudioOut::Error(classify(&err)));
+            if is_warning(err.kind()) {
+                return;
+            }
+            // The stream is dead: the next press reopens it.
+            broken.store(true, Ordering::SeqCst);
+            // Between presses nobody is dictating, so there is nothing to report.
+            if on_error.lock().is_ok_and(|p| p.recording) {
+                (out)(AudioOut::Error(classify(&err)));
+            }
         },
         None,
     )
@@ -155,6 +182,8 @@ where
 struct Engine {
     stream: Option<cpal::Stream>,
     processor: Option<Arc<Mutex<Processor>>>,
+    /// Set by the error callback when the stream can't be used any more.
+    broken: Arc<AtomicBool>,
 }
 
 fn open(out: &Emit, max_seconds: u32) -> Result<Engine, AudioErrorCode> {
@@ -177,11 +206,13 @@ fn open(out: &Emit, max_seconds: u32) -> Result<Engine, AudioErrorCode> {
     }));
     let p = processor.clone();
     let o = out.clone();
+    let broken = Arc::new(AtomicBool::new(false));
+    let b = broken.clone();
     let stream = match supported.sample_format() {
-        SampleFormat::F32 => build_stream::<f32>(&device, config, p, o),
-        SampleFormat::I16 => build_stream::<i16>(&device, config, p, o),
-        SampleFormat::U16 => build_stream::<u16>(&device, config, p, o),
-        SampleFormat::I32 => build_stream::<i32>(&device, config, p, o),
+        SampleFormat::F32 => build_stream::<f32>(&device, config, p, b, o),
+        SampleFormat::I16 => build_stream::<i16>(&device, config, p, b, o),
+        SampleFormat::U16 => build_stream::<u16>(&device, config, p, b, o),
+        SampleFormat::I32 => build_stream::<i32>(&device, config, p, b, o),
         _ => return Err(AudioErrorCode::Unsupported),
     }
     .map_err(|e| classify(&e))?;
@@ -190,6 +221,7 @@ fn open(out: &Emit, max_seconds: u32) -> Result<Engine, AudioErrorCode> {
     Ok(Engine {
         stream: Some(stream),
         processor: Some(processor),
+        broken,
     })
 }
 
@@ -197,11 +229,15 @@ fn run(commands: Receiver<Command>, out: Emit, max_seconds: u32) {
     let mut engine = open(&out, max_seconds).unwrap_or(Engine {
         stream: None,
         processor: None,
+        broken: Arc::default(),
     });
     for cmd in commands {
         match cmd {
             Command::Begin => {
                 // (Re)open if the first open failed or the device went away.
+                if engine.broken.load(Ordering::SeqCst) {
+                    engine.stream = None;
+                }
                 if engine.stream.is_none() {
                     match open(&out, max_seconds) {
                         Ok(e) => engine = e,
@@ -248,4 +284,75 @@ pub fn spawn(max_seconds: u32, emit: Emit) -> AudioHandle {
         .name("sayvox-audio".into())
         .spawn(move || run(cmd_rx, emit, max_seconds));
     AudioHandle { commands: cmd_tx }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Opens this PC's real microphone; counts chunks and keeps no audio. Run by hand:
+    /// `cargo test real_microphone -- --ignored --nocapture`
+    #[test]
+    #[ignore = "needs a microphone"]
+    fn real_microphone_records_every_press() {
+        let seen = Arc::new(Mutex::new((0usize, Vec::new())));
+        let s = seen.clone();
+        let handle = spawn(
+            60,
+            Arc::new(move |m| {
+                let mut s = s.lock().unwrap();
+                match m {
+                    AudioOut::Chunk(_) => s.0 += 1,
+                    AudioOut::Error(c) => s.1.push(c),
+                }
+            }),
+        );
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        for press in 1..=3 {
+            handle.begin();
+            std::thread::sleep(std::time::Duration::from_millis(1_200));
+            let seconds = handle.end();
+            println!("press {press}: {seconds:.2} s");
+            assert!(seconds > 0.8, "press {press} recorded {seconds} s");
+        }
+        let s = seen.lock().unwrap();
+        assert!(s.1.is_empty(), "errors: {:?}", s.1);
+        assert!(s.0 >= 15, "{} chunks", s.0);
+    }
+
+    #[test]
+    fn warnings_do_not_end_a_dictation() {
+        for k in [
+            ErrorKind::Xrun,
+            ErrorKind::RealtimeDenied,
+            ErrorKind::DeviceChanged,
+        ] {
+            assert!(is_warning(k), "{k:?}");
+        }
+        for k in [
+            ErrorKind::DeviceNotAvailable,
+            ErrorKind::PermissionDenied,
+            ErrorKind::StreamInvalidated,
+            ErrorKind::BackendError,
+        ] {
+            assert!(!is_warning(k), "{k:?}");
+        }
+    }
+
+    #[test]
+    fn fatal_errors_map_to_what_the_user_can_act_on() {
+        let code = |k: ErrorKind| classify(&cpal::Error::from(k));
+        assert_eq!(
+            code(ErrorKind::PermissionDenied),
+            AudioErrorCode::PermissionDenied
+        );
+        assert_eq!(
+            code(ErrorKind::DeviceNotAvailable),
+            AudioErrorCode::DeviceLost
+        );
+        assert_eq!(
+            code(ErrorKind::StreamInvalidated),
+            AudioErrorCode::DeviceLost
+        );
+    }
 }

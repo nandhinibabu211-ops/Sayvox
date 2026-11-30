@@ -12,10 +12,10 @@
       <h1>Sign in to Sayvox</h1>
       <p class="sub">Use the account you want on this Windows PC.</p>
 
-      <button id="google" type="button" class="primary">Continue with Google</button>
-
       <form id="email-form">
-        <label>Email <input id="email" type="email" autocomplete="email" required /></label>
+        <label
+          >Gmail or any email <input id="email" type="email" autocomplete="email" required
+        /></label>
         <label
           >Password
           <input
@@ -26,12 +26,12 @@
             required
         /></label>
         <div class="row">
-          <button type="submit">Sign in</button>
+          <button type="submit" class="primary">Sign in</button>
           <button id="create" type="button" class="link">Create account</button>
         </div>
         <p class="hint">
-          Any email works, including Gmail. Choose a new password for Sayvox (8+ characters); it
-          isn't your Gmail password.
+          New here? Type your Gmail address, choose a Sayvox password (8+ characters, not your Gmail
+          password) and click Create account.
           <button id="reset" type="button" class="link">Forgot password?</button>
         </p>
       </form>
