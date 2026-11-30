@@ -1,13 +1,10 @@
 import { initializeApp } from "firebase/app";
 import {
-  GoogleAuthProvider,
   createUserWithEmailAndPassword,
-  browserPopupRedirectResolver,
   initializeAuth,
   inMemoryPersistence,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
-  signInWithPopup,
   type User,
 } from "firebase/auth";
 import { authErrorMessage, RESET_SENT } from "./authMessages";
@@ -25,7 +22,6 @@ const firebase = initializeApp({
 // browser (and the SDK never touches IndexedDB).
 const auth = initializeAuth(firebase, {
   persistence: inMemoryPersistence,
-  popupRedirectResolver: browserPopupRedirectResolver,
 });
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -91,16 +87,6 @@ async function run(action: () => Promise<{ user: User }>): Promise<void> {
 const email = () => $<HTMLInputElement>("email").value.trim();
 const password = () => $<HTMLInputElement>("password").value;
 
-// Google sign-in needs an OAuth consent screen + client in Identity Platform (owner step);
-// until VITE_GOOGLE_SIGNIN=true the button is hidden rather than failing on click.
-const googleButton = $<HTMLButtonElement>("google");
-if (config.googleSignIn) {
-  googleButton.addEventListener("click", () => {
-    void run(() => signInWithPopup(auth, new GoogleAuthProvider()));
-  });
-} else {
-  googleButton.remove();
-}
 $<HTMLFormElement>("email-form").addEventListener("submit", (e) => {
   e.preventDefault();
   void run(() => signInWithEmailAndPassword(auth, email(), password()));

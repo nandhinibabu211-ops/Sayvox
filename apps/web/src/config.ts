@@ -9,14 +9,12 @@ export interface WebConfig {
   /** Sayvox API for the in-browser app (empty until configured). */
   apiBaseUrl: string;
   authDomain: string;
-  googleSignIn: boolean;
 }
 
 interface RawConfig {
   apiKey?: string;
   apiBaseUrl?: string;
   authDomain?: string;
-  googleSignIn?: string;
 }
 
 export function webConfig(
@@ -29,6 +27,5 @@ export function webConfig(
     apiBaseUrl: pick(raw?.apiBaseUrl, env["VITE_API_BASE_URL"]).replace(/\/$/, ""),
     authDomain:
       pick(raw?.authDomain, env["VITE_FIREBASE_AUTH_DOMAIN"]) || "sayvox-app-2026.firebaseapp.com",
-    googleSignIn: pick(raw?.googleSignIn, env["VITE_GOOGLE_SIGNIN"]) === "true",
   };
 }

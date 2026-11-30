@@ -159,7 +159,7 @@ function render(s: OverlayState): void {
         onAction = () => void showMainWindow();
       } else if (s.action === "upgrade") {
         // T086: daily/monthly limit reached → Settings → Usage & Plan.
-        action.textContent = "Upgrade";
+        action.textContent = "Usage";
         action.hidden = false;
         onAction = () => {
           void showMainWindow().then(() => emitTo("main", "settings://open", { page: "usage" }));
