@@ -3,7 +3,9 @@ import { commitWaitMs } from "@sayvox/client";
 import {
   attemptTimeoutMs,
   createTranscriber,
+  paymentReason,
   TranscribeError,
+  type TranscribeAttempt,
   wav,
 } from "../../src/lib/openrouter/transcribe";
 
@@ -101,6 +103,57 @@ describe("createTranscriber (OpenRouter /audio/transcriptions)", () => {
       }),
     ).rejects.toMatchObject({ kind: "auth", status: 401 });
     expect(refused).toHaveBeenCalledTimes(1);
+  });
+
+  it("says why OpenRouter refused payment, without its text in the attempt log", async () => {
+    const message =
+      "Insufficient credits for sk-or-v1-abc123. Add more at https://openrouter.ai/settings/credits";
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ error: { code: 402, message } }, { status: 402 }))
+      .mockResolvedValueOnce(ok("ok"));
+    const attempts: TranscribeAttempt[] = [];
+    const refused = vi.fn();
+    const r = await createTranscriber({
+      apiKey: "k",
+      models,
+      fetchFn: fetchFn as unknown as typeof fetch,
+      onAttempt: (a) => attempts.push(a),
+    })({ pcm, keyterms: [], onPaymentRefused: refused });
+    expect(r.model).toBe(models[1]);
+    expect(attempts[0]).toEqual({
+      model: models[0],
+      outcome: 402,
+      ms: expect.any(Number),
+      reason: "insufficient_credits",
+    });
+    expect(attempts[1]).not.toHaveProperty("reason");
+    expect(refused).toHaveBeenCalledExactlyOnceWith(
+      models[0],
+      "Insufficient credits for [key]. Add more at [link]",
+    );
+  });
+
+  it("falls back on a 402 whose body isn't JSON", async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("no", { status: 402 }))
+      .mockResolvedValueOnce(ok("ok"));
+    const t = createTranscriber({
+      apiKey: "k",
+      models,
+      fetchFn: fetchFn as unknown as typeof fetch,
+    });
+    expect((await t({ pcm, keyterms: [] })).text).toBe("ok");
+  });
+
+  it("sorts 402 messages", () => {
+    expect(paymentReason("This request requires more credits, or fewer max_tokens.")).toBe(
+      "needs_more_credit",
+    );
+    expect(paymentReason("Key limit exceeded")).toBe("key_limit");
+    expect(paymentReason("Too much reserved by in-flight requests")).toBe("in_flight");
+    expect(paymentReason("")).toBe("other");
   });
 
   it("reports unavailable when every model fails, or there is no key", async () => {
