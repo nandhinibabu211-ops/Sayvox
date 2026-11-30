@@ -16,7 +16,7 @@ export type OverlayState =
   /** `notice` set when the raw transcript was pasted because the rewrite failed (T055). */
   | { kind: "inserted"; text: string; notice?: string }
   /** Paste impossible (elevated target): keep the text so the user can copy it. */
-  | { kind: "blocked"; text: string }
+  | { kind: "blocked"; text: string; copied?: boolean }
   | {
       kind: "error";
       message: string;

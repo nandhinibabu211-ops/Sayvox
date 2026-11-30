@@ -67,6 +67,8 @@ export interface PipelineDeps {
   }) => void;
   /** Pause before hiding after success / error (ms). */
   schedule?: (fn: () => void, ms: number) => void;
+  /** Put the text on the clipboard when it couldn't be pasted. Rejects on failure. */
+  copy?: (text: string) => Promise<void>;
   /** Error report for a failed dictation (failure type only, never text). */
   reportFailure?: (err: unknown) => void;
 }
@@ -80,6 +82,9 @@ export function failureName(err: unknown): string {
   if (typeof code === "string") return `api_${code}`;
   return err instanceof Error ? err.name : "unknown";
 }
+
+/** Time to read "Copied. Press Ctrl+V" before the notch closes. */
+export const BLOCKED_HIDE_MS = 6_000;
 
 interface Active {
   session: Promise<SessionStartResponse>;
@@ -127,7 +132,18 @@ export class DictationPipeline {
     this.review.decide(d);
   }
 
+  /** Bumped on every state, so a delayed hide can't close a newer dictation's notch. */
+  private shown = 0;
+
+  private hideLater(ms: number): void {
+    const mine = this.shown;
+    this.schedule(() => {
+      if (this.shown === mine) this.show({ kind: "hidden" });
+    }, ms);
+  }
+
   private show(s: OverlayState): void {
+    this.shown++;
     this.deps.onState(s);
   }
 
@@ -160,6 +176,7 @@ export class DictationPipeline {
       case "audioError":
         // Cancel first: it hides the overlay, which would wipe the error straight away.
         this.cancel();
+        this.deps.reportFailure?.(Object.assign(new Error(), { name: `audio_${ev.code}` }));
         this.fail(errorFor(ev.code));
         return;
     }
@@ -305,7 +322,7 @@ export class DictationPipeline {
 
     if (outcome === "inserted") {
       this.show(notice ? { kind: "inserted", text, notice } : { kind: "inserted", text });
-      this.schedule(() => this.show({ kind: "hidden" }), notice ? 2_500 : 800);
+      this.hideLater(notice ? 2_500 : 800);
       void this.end(
         a,
         session.sessionId,
@@ -315,8 +332,20 @@ export class DictationPipeline {
         releaseToInsertMs,
       );
     } else {
-      // Paste impossible or failed: keep the words on screen with a Copy button.
-      this.show({ kind: "blocked", text });
+      // Paste impossible or failed: the words go to the clipboard, so the notch can close by
+      // itself. Only if copying fails too does it stay, with its Copy button.
+      const copied = this.deps.copy
+        ? await this.deps.copy(text).then(
+            () => true,
+            () => false,
+          )
+        : false;
+      if (copied) {
+        this.show({ kind: "blocked", text, copied });
+        this.hideLater(BLOCKED_HIDE_MS);
+      } else {
+        this.show({ kind: "blocked", text });
+      }
       void this.end(
         a,
         session.sessionId,
@@ -341,7 +370,7 @@ export class DictationPipeline {
     this.show(state);
     // Microphone problems need the user to act: leave time to read and click.
     // Short: the notch belongs to the hold. Mic problems get a little longer to click "Fix it".
-    this.schedule(() => this.show({ kind: "hidden" }), state.micProblem ? 6_000 : 2_500);
+    this.hideLater(state.micProblem ? 6_000 : 2_500);
   }
 
   private end(

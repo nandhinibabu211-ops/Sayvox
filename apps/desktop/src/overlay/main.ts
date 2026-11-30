@@ -131,7 +131,9 @@ function render(s: OverlayState): void {
       return;
     case "blocked":
       lastText = s.text;
-      text.textContent = s.text;
+      text.textContent = s.copied ? `Copied. Press Ctrl+V to paste. ${s.text}` : s.text;
+      fit();
+      if (s.copied) return;
       action.textContent = "Copy";
       action.hidden = false;
       onAction = () => {
@@ -244,6 +246,7 @@ const pipeline = new DictationPipeline({
   takeSession: () => tokens.take(),
   newScribe: (opts) => new ScribeSession({ ...opts, url: STREAM_URL }),
   insert: (t) => invoke<InsertOutcome>("insert_text", { text: t }),
+  copy: (t) => invoke("copy_text", { text: t }),
   now: () => invoke<number>("dictation_now"),
   endSession: (id, body) =>
     api.json(`/v1/session/${id}/end`, { method: "POST", body: JSON.stringify(body) }),

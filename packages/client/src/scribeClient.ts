@@ -69,6 +69,16 @@ export interface CommitResult {
   retried: boolean;
 }
 
+/**
+ * How long to wait for the text after release. Covers the API's slowest useful path: two
+ * speech models (5 s + 1 s per minute of audio each, transcribe.ts `attemptTimeoutMs`), the
+ * Tanglish pass (3 s) and the network. Normally the text arrives in about a second.
+ */
+export function commitWaitMs(audioBase64Chars: number): number {
+  const seconds = (audioBase64Chars * 3) / 4 / (SAMPLE_RATE * 2);
+  return 14_000 + Math.ceil((seconds / 60) * 2_000);
+}
+
 export function toBase64(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf);
   let s = "";
@@ -92,6 +102,7 @@ export class ScribeSession {
   private ready = false;
   private readonly buffered: string[] = [];
   private sent = 0;
+  private audioBase64Chars = 0;
   private commitRequested = false;
   private commitSentAt = 0;
   private retried = false;
@@ -182,7 +193,9 @@ export class ScribeSession {
   /** Queue one 16 kHz PCM16 LE chunk; sent immediately once the session is ready. */
   sendChunk(pcm: ArrayBuffer): void {
     if (this.done || this.commitRequested) return;
-    this.buffered.push(toBase64(pcm));
+    const b64 = toBase64(pcm);
+    this.audioBase64Chars += b64.length;
+    this.buffered.push(b64);
     this.flush();
   }
 
@@ -193,9 +206,7 @@ export class ScribeSession {
     return new Promise<CommitResult>((resolve, reject) => {
       const timer = setTimeout(
         () => this.fail(new ScribeError("timeout")),
-        // 10 s: OpenRouter transcribes the whole clip on commit (ADR-012), then the Tanglish
-        // pass may run (up to 3 s); Scribe realtime commits in ~0.3 s.
-        this.opts.commitTimeoutMs ?? 8_000,
+        this.opts.commitTimeoutMs ?? commitWaitMs(this.audioBase64Chars),
       );
       this.pending = { resolve, reject, timer };
       this.flush();
