@@ -13,15 +13,24 @@ describe("needsSmartDictation", () => {
     expect(needsSmartDictation("see you Friday", "tanglish")).toBe(true);
   });
 
-  it("is on for English that may be a prompt", () => {
-    expect(needsSmartDictation("Create a landing page with a pricing section", null)).toBe(true);
-    expect(needsSmartDictation("please fix the login bug in the app", "en-IN")).toBe(true);
+  it("is on for any other language, in its own script or typed in Latin letters", () => {
+    expect(needsSmartDictation("लॉगिन ठीक करो", null)).toBe(true);
+    expect(needsSmartDictation("créer une page", null)).toBe(true);
+    expect(needsSmartDictation("ek landing page banao", null)).toBe(true);
+    expect(needsSmartDictation("naalaiku varen", null)).toBe(true);
   });
 
-  it("leaves plain English dictation local and instant", () => {
-    expect(needsSmartDictation("I'll be at the office by ten tomorrow", null)).toBe(false);
-    expect(needsSmartDictation("Illa is a name", null)).toBe(false);
-    expect(needsSmartDictation("write it down", null)).toBe(false);
+  it("is on for English that may be a prompt, with or without a command word", () => {
+    expect(needsSmartDictation("Create a landing page with a pricing section", null)).toBe(true);
+    expect(needsSmartDictation("I want the login page to be dark", "en-IN")).toBe(true);
+    expect(needsSmartDictation("fix the login bug", null)).toBe(true);
+  });
+
+  it("leaves a few English words local and instant", () => {
+    expect(needsSmartDictation("see you Friday", null)).toBe(false);
+    expect(needsSmartDictation("I'll call you", null)).toBe(false);
+    expect(needsSmartDictation("OK, thanks!", null)).toBe(false);
+    expect(needsSmartDictation("12:30", null)).toBe(false);
     expect(needsSmartDictation("  ", "tanglish")).toBe(false);
   });
 });

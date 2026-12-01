@@ -28,6 +28,6 @@ export const templates: Readonly<Record<TemplateId, string>> = Object.freeze({
   email: keep("email"),
   chat: keep("chat"),
   translate: `${load("translate")}\n\n${SHARED_RULES}`,
-  /** Not a mode: dictation that has to be understood first (needsSmartDictation). */
+  /** Not a mode: what dictation uses for all but a few English words (needsSmartDictation). */
   smart: `${load("smart")}\n\n${SHARED_RULES}`,
 });

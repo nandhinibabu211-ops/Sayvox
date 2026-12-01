@@ -66,19 +66,19 @@ export const EnvSchema = z.object({
     "anthropic/claude-haiku-5.5",
   ]),
   PRESET_BALANCED: csv.default([
+    "google/gemini-3.6-flash",
     "anthropic/claude-haiku-5.5",
     "openai/gpt-6-luna",
-    "google/gemini-3.5-flash-lite",
   ]),
   PRESET_CHEAPEST: csv.default(["openai/gpt-6-luna", "anthropic/claude-haiku-5.5"]),
 
   /**
-   * Lowest reasoning effort per model (research R2): Gemini 3.5 Flash-Lite requires reasoning
+   * Lowest reasoning effort per model (research R2): these Gemini models require reasoning
    * ("minimal"); Haiku 5.5 and GPT-6 Luna allow "none". JSON object; unknown models use "none".
    */
   MODEL_REASONING_EFFORT: z
     .string()
-    .default('{"google/gemini-3.5-flash-lite":"minimal"}')
+    .default('{"google/gemini-3.6-flash":"minimal","google/gemini-3.5-flash-lite":"minimal"}')
     .transform((s, ctx) => {
       try {
         return JSON.parse(s) as unknown;
@@ -118,11 +118,15 @@ export const EnvSchema = z.object({
    * transcription endpoint with STT_MODELS tried in order (most accurate on Tamil first).
    */
   STT_PROVIDER: z.enum(["elevenlabs", "openrouter"]).default("elevenlabs"),
-  STT_MODELS: csv.default(["elevenlabs/scribe-v2", "openai/whisper-large-v3-turbo"]),
-  /** OpenRouter only: models for live text. Re-sent every few seconds, so a cheap one. */
-  STT_PARTIAL_MODELS: csv.default(["openai/whisper-large-v3-turbo"]),
+  STT_MODELS: csv.default([
+    "google/gemini-3.1-pro-preview",
+    "elevenlabs/scribe-v2",
+    "openai/whisper-large-v3",
+  ]),
+  /** OpenRouter only: models for live text. Re-sent every few seconds, so a fast one. */
+  STT_PARTIAL_MODELS: csv.default(["elevenlabs/scribe-v2"]),
   /** OpenRouter only: re-transcribe the audio so far this often for live text (0 = off). */
-  STT_PARTIAL_EVERY_MS: z.coerce.number().int().min(0).max(10_000).default(2_000),
+  STT_PARTIAL_EVERY_MS: z.coerce.number().int().min(0).max(10_000).default(4_000),
   OPENROUTER_API_KEY: secret,
 });
 

@@ -1,5 +1,5 @@
-/** Any Indian script (U+0900–U+0D7F). Speech-to-text sometimes picks the wrong one for Tamil. */
-const hasIndicScript = (text: string): boolean => /[\u0900-\u0D7F]/.test(text);
+/** Letters outside English: Tamil and other scripts, accented letters. */
+const hasOtherLetters = (text: string): boolean => /[^\P{L}a-z]/iu.test(text);
 
 /** Common Tamil words as typed in Latin letters, none of which is an English word. */
 const ROMANISED = new Set(
@@ -12,20 +12,17 @@ const ROMANISED = new Set(
   ).split(" "),
 );
 
-/** What people tell an AI tool to do. Only a hint: the AI decides. */
-const ASKS =
-  /\b(add|analy[sz]e|build|change|code|compare|convert|create|debug|design|develop|explain|fix|generate|implement|improve|investigate|list|make|optimi[sz]e|refactor|remove|research|review|rewrite|summari[sz]e|translate|update|write)\b/i;
-const MIN_PROMPT_WORDS = 6;
+/** Shorter plain English ("see you Friday") is typed as said. */
+const MIN_WORDS = 4;
 
 /**
- * Does dictation (the mode that normally needs no AI) need the AI this time? Yes when the
- * speech isn't plain English, so it has to be understood first, or when it may be a prompt.
- * Everything else stays local and instant.
+ * Does dictation (the mode that normally needs no AI) need the AI this time? Yes for any
+ * language but plain English, and for English long enough to be a prompt: the result is
+ * always English, and a structured prompt unless it is clearly a message or note (smart.md).
  */
 export function needsSmartDictation(text: string, languageHint: string | null | undefined) {
   if (!text.trim()) return false;
-  if (languageHint === "tanglish" || hasIndicScript(text)) return true;
-  const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
-  if (new Set(words.filter((w) => ROMANISED.has(w))).size >= 2) return true;
-  return words.length >= MIN_PROMPT_WORDS && ASKS.test(text);
+  if (languageHint === "tanglish" || hasOtherLetters(text)) return true;
+  const words = text.toLowerCase().match(/[a-z]+(?:['’][a-z]+)*/g) ?? [];
+  return words.length >= MIN_WORDS || words.some((w) => ROMANISED.has(w));
 }

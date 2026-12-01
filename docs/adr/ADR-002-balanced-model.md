@@ -5,7 +5,7 @@
 ## Context
 The Balanced preset (default for most users) starts with either Claude Haiku 5.5 or GPT-6 Luna. Both cost the same on OpenRouter ($0.10 / $0.50 per 1M input/output tokens, research R2) and both allow reasoning to be turned off, so the choice comes down to latency and quality on our cases.
 
-Current default (until decided): `anthropic/claude-haiku-5.5` → `openai/gpt-6-luna` → `google/gemini-3.5-flash-lite` (`PRESET_BALANCED` in `apps/api/src/config/env.ts`).
+Current default (until decided): `google/gemini-3.6-flash` (minimal reasoning) → `anthropic/claude-haiku-5.5` → `openai/gpt-6-luna` (`PRESET_BALANCED` in `apps/api/src/config/env.ts`).
 
 ## How to decide
 ```powershell

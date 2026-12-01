@@ -45,4 +45,13 @@ and `GET /api/v1/endpoints/zdr`).
   Tamil; MAI-Transcribe 2 (about half of Scribe's price, code-switching) has no published
   Tamil figure. Final text costs about US$0.22 per audio hour instead of 0.012. Not yet
   measured on our own Tamil-English recordings (T056).
+- **Amended 2026-12-01** (owner: replace the models with the best ones):
+  `google/gemini-3.1-pro-preview` (chat completions, low reasoning) first, with
+  `elevenlabs/scribe-v2` → `openai/whisper-large-v3` running at the same time as its backup;
+  live text is Scribe v2 every 4 s. Basis: Voice of India (Josh Talks report, August 2026,
+  53 h of real Tamil phone speech incl. code-mixing), OI-WER: Saaras v3 9.1 %, Gemini 3 Pro
+  11.7 %, Scribe v2 15.4 %, Gemini 3 Flash 17.3 %, Whisper (realtime) 23.6 %. Gemini 3.1 Pro
+  is the successor of the measured model, itself unmeasured there. Saaras v3 isn't on OpenRouter.
+  Gemini gets 8 s + 1.5 s per minute of audio; after that the Scribe text is used.
+  Each dictation pays for both. Not measured on our own recordings (T056).
 - Privacy: audio goes to OpenRouter's zero-data-retention providers; the privacy page says so.

@@ -35,13 +35,12 @@
           data retention that don't train on your data. Sayvox doesn't save or log the audio.
         </li>
         <li>
-          <strong>Text → an AI model through OpenRouter</strong> (Prompt and Email modes only). The
-          transcript, and any text you chose to share as reply context, pass through Sayvox's server
-          to OpenRouter and on to the model provider for your preset (for example Anthropic, OpenAI
-          or Google). Every request is limited to providers that
-          <strong>don't train on your data and don't keep prompts</strong> (OpenRouter
-          <code>data_collection: deny</code> and zero data retention). Dictation mode never uses an
-          AI model.
+          <strong>Text → an AI model through OpenRouter</strong> (all modes, except a few words of
+          plain English in Dictation). The transcript, and any text you chose to share as reply
+          context, pass through Sayvox's server to OpenRouter and on to the model provider for your
+          preset (for example Anthropic, OpenAI or Google). Every request is limited to providers
+          that <strong>don't train on your data and don't keep prompts</strong> (OpenRouter
+          <code>data_collection: deny</code> and zero data retention).
         </li>
         <li>
           <strong>Back to your cursor.</strong> The result is pasted through the Windows clipboard,

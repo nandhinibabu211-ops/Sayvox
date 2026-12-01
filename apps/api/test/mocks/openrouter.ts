@@ -53,6 +53,10 @@ export async function startMockOpenRouter(): Promise<MockOpenRouter> {
         JSON.stringify({
           data: [
             {
+              id: "google/gemini-3.6-flash",
+              pricing: { prompt: "0.00000075", completion: "0.00000375" },
+            },
+            {
               id: "anthropic/claude-haiku-5.5",
               pricing: { prompt: "0.0000001", completion: "0.0000005" },
             },

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { commitWaitMs } from "@sayvox/client";
 import {
   attemptTimeoutMs,
+  chatTimeoutMs,
   createTranscriber,
   paymentReason,
   TranscribeError,
@@ -75,7 +76,7 @@ describe("createTranscriber (OpenRouter /audio/transcriptions)", () => {
   it("leaves the client time for the fallback model", () => {
     for (const seconds of [1, 60, 300]) {
       const bytes = seconds * 32_000;
-      const worst = 2 * attemptTimeoutMs(bytes) + 3_000;
+      const worst = Math.max(chatTimeoutMs(bytes), 2 * attemptTimeoutMs(bytes)) + 3_000;
       expect(commitWaitMs((bytes * 4) / 3)).toBeGreaterThan(worst);
     }
   });
@@ -168,6 +169,101 @@ describe("createTranscriber (OpenRouter /audio/transcriptions)", () => {
     await expect(
       createTranscriber({ apiKey: undefined, models })({ pcm, keyterms: [] }),
     ).rejects.toMatchObject({
+      kind: "unavailable",
+    });
+  });
+});
+
+describe("Gemini as the first model", () => {
+  const models = ["google/gemini-3.1-pro-preview", "elevenlabs/scribe-v2"];
+  const chat = (content: unknown, finish_reason = "stop", cost = 0.002) =>
+    Response.json({ choices: [{ finish_reason, message: { content } }], usage: { cost } });
+  /** Answers by endpoint: Gemini on chat completions, the rest on transcriptions. */
+  const setup = (
+    gemini: () => Response | Promise<Response>,
+    scribe = () => ok("scribe text", 0.0001),
+  ) => {
+    const fetchFn = vi.fn(async (url: string) =>
+      url.endsWith("/chat/completions") ? gemini() : scribe(),
+    );
+    const attempts: TranscribeAttempt[] = [];
+    return {
+      fetchFn,
+      attempts,
+      t: createTranscriber({
+        apiKey: "k",
+        models,
+        fetchFn: fetchFn as unknown as typeof fetch,
+        onAttempt: (a) => attempts.push(a),
+      }),
+    };
+  };
+
+  it("uses Gemini's text, with privacy routing, the audio and the dictionary", async () => {
+    const h = setup(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      return chat(" நாளைக்கு meeting இருக்கு. ");
+    });
+    const r = await h.t({ pcm, language: "ta", keyterms: ["Zoho"] });
+    expect(r.text).toBe("நாளைக்கு meeting இருக்கு.");
+    expect(r.model).toBe(models[0]);
+    expect(r.costUsd).toBeCloseTo(0.0021); // both calls are paid for
+    const call = h.fetchFn.mock.calls.findIndex(([u]) => u.endsWith("/chat/completions"));
+    const body = bodyOf(h.fetchFn, call);
+    expect(body).toMatchObject({
+      model: models[0],
+      reasoning: { effort: "low" },
+      provider: { zdr: true, data_collection: "deny" },
+    });
+    const sent = JSON.stringify(body["messages"]);
+    expect(sent).toContain("Zoho");
+    expect(sent).toContain('"format":"wav"');
+  });
+
+  it("uses the waiting Scribe text when Gemini fails, is cut off or answers nothing", async () => {
+    for (const gemini of [
+      () => new Response("x", { status: 403 }),
+      () => new Response("x", { status: 503 }),
+      () => chat("half a sen", "length"),
+      () => chat(null),
+      () => Promise.reject(new DOMException("t", "TimeoutError")),
+    ]) {
+      const r = await setup(gemini).t({ pcm, keyterms: [] });
+      expect(r).toMatchObject({ text: "scribe text", model: models[1] });
+    }
+  });
+
+  it("falls back when the time limit passes while the answer is being read", async () => {
+    const h = setup(
+      () =>
+        ({
+          ok: true,
+          status: 200,
+          json: () => Promise.reject(new DOMException("t", "TimeoutError")),
+        }) as unknown as Response,
+    );
+    expect((await h.t({ pcm, keyterms: [] })).text).toBe("scribe text");
+    expect(h.attempts).toContainEqual(expect.objectContaining({ outcome: "timeout" }));
+  });
+
+  it("still answers when only the backup fails", async () => {
+    const r = await setup(
+      () => chat("hello"),
+      () => new Response("x", { status: 503 }),
+    ).t({ pcm, keyterms: [] });
+    expect(r.text).toBe("hello");
+  });
+
+  it("turns the no-speech marker into an empty transcript", async () => {
+    expect((await setup(() => chat("[No speech]")).t({ pcm, keyterms: [] })).text).toBe("");
+  });
+
+  it("stops on a refused key and reports unavailable when both fail", async () => {
+    const no = (status: number) => () => new Response("x", { status });
+    await expect(setup(no(401), no(401)).t({ pcm, keyterms: [] })).rejects.toMatchObject({
+      kind: "auth",
+    });
+    await expect(setup(no(503), no(503)).t({ pcm, keyterms: [] })).rejects.toMatchObject({
       kind: "unavailable",
     });
   });

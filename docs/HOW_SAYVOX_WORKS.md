@@ -3,8 +3,8 @@
 ## 1. Speak → text (speech recognition)
 
 1. **Hold the shortcut and speak.** Your microphone audio goes through Sayvox's server to a
-   speech-to-text model on OpenRouter (ElevenLabs Scribe v2; Whisper large-v3 turbo if that
-   fails, and for the live text while you speak). Sayvox measures how long the audio is for your usage limit and never stores it.
+   speech-to-text model on OpenRouter (Gemini 3.1 Pro; ElevenLabs Scribe v2 runs alongside and
+   is used if Gemini is slow or fails, and for the live text while you speak). Sayvox measures how long the audio is for your usage limit and never stores it.
 2. **Let go.** The model writes what you said. While you speak, the text so far appears in
    the overlay every couple of seconds.
 3. **Sayvox shapes the text** by the mode (section 3) and types it where your cursor is.
@@ -13,17 +13,16 @@
 
 | Setting | You say | You get |
 | --- | --- | --- |
-| **Auto-detect** (default) | English / Tamil | Each dictation in the language you spoke (Tamil in Tamil script) |
+| **Auto-detect** (default) | Any language | English: a structured prompt, or plain English for messages and notes |
 | **English**, **English (India)** | English | English |
-| **Tamil** | Tamil | Tamil script (தமிழ்) |
-| **Tanglish** | Tamil + English mixed | English: a structured prompt if you are dictating one for an AI tool, otherwise plain English text |
-| **Hinglish** | Hindi + English mixed | The same mix |
+| **Tamil** | Tamil | Prompts in English; messages and notes in Tamil script (தமிழ்) |
+| **Tanglish** | Tamil + English mixed | Same as Auto-detect |
+| **Hinglish** | Hindi + English mixed | Same as Auto-detect |
 
-Auto-detect treats Tamil mixed with English as Tanglish too. A prompt for an AI tool, spoken in
-any language and into any app, becomes a structured English prompt: Dictation sends Tamil,
-Tanglish and anything that sounds like a prompt to the AI, which decides; other English stays
-local. Otherwise Dictation and Email keep your language. The **English** shortcut/mode turns any
-language into English.
+Dictation sends everything except a few words of plain English to the AI, in any app. The AI
+writes a structured English prompt unless the words are clearly a message or note, which become
+plain English. Email mode keeps your language (Tanglish becomes English). The **English**
+shortcut/mode translates into plain English.
 
 Words it keeps mishearing (names, products): add them in Settings → Dictionary. They go to the
 speech model and to the AI, which fixes clear mishearings of them.
@@ -32,7 +31,7 @@ speech model and to the AI, which fixes clear mishearings of them.
 
 | Mode | Result | Picked when |
 | --- | --- | --- |
-| **Dictation** | Your words, cleaned (no "um", self-corrections applied) | Most apps (Notepad, Word, browser forms) |
+| **Dictation** | A structured English prompt; messages and notes as clean English | Most apps (Notepad, Word, browser forms) |
 | **Prompt** | A structured prompt | ChatGPT, Claude, Cursor, VS Code |
 | **Email** | A tidy email or chat message | Gmail, Outlook, Slack, Teams, WhatsApp |
 | **English** | Whatever you said, in natural English | The translate shortcut (below), or chosen by hand |

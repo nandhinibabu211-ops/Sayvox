@@ -71,9 +71,13 @@ export function buildMessages(input: BuildInput): {
   if (input.threadContext && templateId === "email") {
     parts.push(`<thread>${escapeData(input.threadContext)}</thread>`);
   }
-  if (input.languageHint === "tanglish") {
-    parts.push("<speech_language>Tanglish</speech_language>");
-  }
+  const spoken =
+    input.languageHint === "tanglish"
+      ? "Tanglish"
+      : input.languageHint === "ta"
+        ? "Tamil"
+        : undefined;
+  if (spoken) parts.push(`<speech_language>${spoken}</speech_language>`);
   if (input.vocabulary?.length) {
     parts.push(`<vocabulary>${escapeData(input.vocabulary.join(", "))}</vocabulary>`);
   }
