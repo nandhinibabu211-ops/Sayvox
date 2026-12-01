@@ -18,6 +18,7 @@ use std::time::Instant;
 use windows::Win32::Foundation::{HINSTANCE, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetMessageW, PostThreadMessageW, SetWindowsHookExW,
     TranslateMessage, UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG,
@@ -39,6 +40,11 @@ struct HookState {
 }
 
 static STATE: OnceLock<Mutex<HookState>> = OnceLock::new();
+
+fn physically_down(vk: u32) -> bool {
+    // SAFETY: no preconditions; the sign bit means the key is down.
+    unsafe { GetAsyncKeyState(vk as i32) < 0 }
+}
 
 fn now_ms(start: Instant) -> u64 {
     start.elapsed().as_millis() as u64
@@ -68,6 +74,12 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
                     // Consumed keys never reach the chord machine (down or up), so its
                     // view of the keyboard stays consistent.
                     if !eat {
+                        if let KeyEvent::Down(vk) = key {
+                            s.machine.forget_released(vk, physically_down);
+                            if let Some(m) = s.translate.as_mut() {
+                                m.forget_released(vk, physically_down);
+                            }
+                        }
                         let main = s.machine.on_key(key, t);
                         let second = s.translate.as_mut().and_then(|m| m.on_key(key, t));
                         let second = second.map(|ev| match ev {
