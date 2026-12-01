@@ -158,9 +158,8 @@ export function mountGeneral(root: HTMLElement, ctx: SettingsContext): void {
       h(
         "p",
         { class: "hint" },
-        "Auto-detect writes each dictation in the language you speak. Tamil writes Tamil script. " +
-          "Tanglish (Tamil mixed with English) comes out in English. A prompt for an AI tool " +
-          "always becomes a structured English prompt. Hinglish mixes Hindi and English.",
+        "Speak any language: Dictation writes a structured English prompt, or plain English for " +
+          "messages and notes. Choose Tamil to keep messages and notes in Tamil script.",
       ),
     ),
     h(

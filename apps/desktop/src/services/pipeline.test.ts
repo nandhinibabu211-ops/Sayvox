@@ -203,7 +203,7 @@ describe("DictationPipeline (US1)", () => {
     expect(h.states.at(-1)).toEqual({ kind: "hidden" });
   });
 
-  it("rewrites dictated Tanglish, and plain English stays local", async () => {
+  it("rewrites dictation in any language, and a few English words stay local", async () => {
     const rewrite = vi.fn(async () => ({
       text: "I have a client meeting tomorrow.",
       model: "m",
@@ -217,10 +217,15 @@ describe("DictationPipeline (US1)", () => {
     expect(rewrite).toHaveBeenCalledTimes(1);
     expect(h.insert).toHaveBeenCalledWith("I have a client meeting tomorrow.");
 
-    const en = harness({ rewrite });
+    const prompt = harness({ rewrite, transcript: "I want the login page to be dark" });
+    await prompt.p.onEvent({ kind: "press", t: 0 });
+    await prompt.p.onEvent({ kind: "release", t: 1_000, audioSeconds: 0.9 });
+    expect(rewrite).toHaveBeenCalledTimes(2);
+
+    const en = harness({ rewrite, transcript: "see you Friday" });
     await en.p.onEvent({ kind: "press", t: 0 });
     await en.p.onEvent({ kind: "release", t: 1_000, audioSeconds: 0.9 });
-    expect(rewrite).toHaveBeenCalledTimes(1);
+    expect(rewrite).toHaveBeenCalledTimes(2);
   });
 
   it("pastes Tanglish as heard when the AI is unavailable, and never drops Tamil", async () => {
@@ -307,13 +312,13 @@ describe("DictationPipeline (US1)", () => {
       expect(h.ends[0]).toMatchObject({ insertResult: "raw_fallback", mode: "email" });
     });
 
-    it("dictation mode never calls the rewrite", async () => {
+    it("dictating a few English words never calls the rewrite", async () => {
       const rewrite = vi.fn(async () => done("x"));
-      const h = harness({ rewrite });
+      const h = harness({ rewrite, transcript: "see you Friday" });
       await h.p.onEvent({ kind: "press", t: 0, app: "notepad.exe" });
       await h.p.onEvent({ kind: "release", t: 400, audioSeconds: 1 });
       expect(rewrite).not.toHaveBeenCalled();
-      expect(h.insert).toHaveBeenCalledWith("So let's meet on Friday.");
+      expect(h.insert).toHaveBeenCalledWith("See you Friday.");
     });
 
     it("the badge cycles the mode for this press only", async () => {
@@ -453,11 +458,15 @@ describe("DictationPipeline (US1)", () => {
       expect(h.reviewKeys).toEqual([true, false]);
     });
 
-    it("dictation mode inserts at once even with review on", async () => {
-      const h = harness({ insertMode: "review", rewrite: async () => done("x") });
+    it("a few dictated words insert at once even with review on", async () => {
+      const h = harness({
+        insertMode: "review",
+        transcript: "see you Friday",
+        rewrite: async () => done("x"),
+      });
       await h.p.onEvent({ kind: "press", t: 0, app: "notepad.exe" });
       await h.p.onEvent({ kind: "release", t: 400, audioSeconds: 1 });
-      expect(h.insert).toHaveBeenCalledWith("So let's meet on Friday.");
+      expect(h.insert).toHaveBeenCalledWith("See you Friday.");
       expect(h.reviewKeys).toEqual([]);
     });
 
@@ -465,6 +474,7 @@ describe("DictationPipeline (US1)", () => {
       const rewrite = vi.fn(async () => done("Hi team,"));
       const h = harness({
         rewrite,
+        transcript: "see you Friday",
         modePrefs: { defaultMode: "prompt", overrides: { "cursor.exe": "dictation" } },
       });
       await h.p.onEvent({ kind: "press", t: 0, app: "cursor.exe" });

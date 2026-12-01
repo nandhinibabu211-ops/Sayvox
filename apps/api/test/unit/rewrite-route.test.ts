@@ -11,8 +11,8 @@ import { startMockOpenRouter, type MockOpenRouter } from "../mocks/openrouter";
 
 const SESSION = "3f1c2a4e-8b7d-4c1a-9e2f-1a2b3c4d5e6f";
 const SECRET = "tell priya the zoho invoice is delayed";
-const HAIKU = "anthropic/claude-haiku-5.5";
-const LUNA = "openai/gpt-6-luna";
+const FIRST = "google/gemini-3.6-flash";
+const SECOND = "anthropic/claude-haiku-5.5";
 
 let mock: MockOpenRouter;
 let logs = "";
@@ -54,7 +54,7 @@ function makeApp() {
       store,
       config: new ConfigService(env, undefined),
       complete: createOpenRouterClient({ apiKey: "k", baseUrl: mock.baseUrl }),
-      prices: () => new Map([[HAIKU, { prompt: 0.0000001, completion: 0.0000005 }]]),
+      prices: () => new Map([[FIRST, { prompt: 0.0000001, completion: 0.0000005 }]]),
       ttftMs: 250,
       totalMs: 3_000,
       claim: async () => claimAllowed,
@@ -121,7 +121,7 @@ describe("POST /v1/rewrite (T042, contracts/rewrite-sse.md)", () => {
       sessionId: SESSION,
       mode: "prompt",
       preset: "balanced",
-      model: HAIKU,
+      model: FIRST,
     });
     for (const e of events) {
       expect(REWRITE_EVENT_SCHEMAS[e.event as RewriteEventName].safeParse(e.data).success).toBe(
@@ -134,7 +134,7 @@ describe("POST /v1/rewrite (T042, contracts/rewrite-sse.md)", () => {
     expect(events.filter((e) => e.event === "token").length).toBeGreaterThan(0);
 
     expect(records[0]).toMatchObject({
-      modelUsed: HAIKU,
+      modelUsed: FIRST,
       fallbackUsed: false,
       mode: "prompt",
       targetApp: "cursor.exe",
@@ -162,7 +162,7 @@ describe("POST /v1/rewrite (T042, contracts/rewrite-sse.md)", () => {
     await post(app, body({ mode: "dictation", targetApp: "notepad.exe", transcript }));
     const req = mock.requests[0]!.body;
     const messages = req["messages"] as { content: string }[];
-    expect(messages[0]!.content).toContain("structured prompt if the user is dictating a prompt");
+    expect(messages[0]!.content).toContain("clear, structured prompt in English");
     expect(messages[1]!.content).toContain("<vocabulary>Sayvox</vocabulary>");
     expect(req["max_tokens"]).toBe(transcript.length);
     expect(logs).not.toContain("naalaiku");
@@ -171,7 +171,7 @@ describe("POST /v1/rewrite (T042, contracts/rewrite-sse.md)", () => {
   });
 
   it("emits fallback then done from the next model", async () => {
-    mock.behaviours.set(HAIKU, { kind: "status", status: 503 });
+    mock.behaviours.set(FIRST, { kind: "status", status: 503 });
     const app = makeApp();
     const events = parseEvents((await post(app, body())).body);
     expect(events.map((e) => e.event).filter((e) => e !== "token")).toEqual([
@@ -179,13 +179,13 @@ describe("POST /v1/rewrite (T042, contracts/rewrite-sse.md)", () => {
       "fallback",
       "done",
     ]);
-    expect(events.at(-1)!.data).toMatchObject({ model: LUNA });
-    expect(records[0]).toMatchObject({ modelUsed: LUNA, fallbackUsed: true });
+    expect(events.at(-1)!.data).toMatchObject({ model: SECOND });
+    expect(records[0]).toMatchObject({ modelUsed: SECOND, fallbackUsed: true });
     await app.close();
   });
 
   it("ends with one error event when every model fails", async () => {
-    for (const m of [HAIKU, LUNA, "google/gemini-3.5-flash-lite"])
+    for (const m of [FIRST, SECOND, "openai/gpt-6-luna"])
       mock.behaviours.set(m, { kind: "status", status: 500 });
     const app = makeApp();
     const events = parseEvents((await post(app, body())).body);
@@ -260,9 +260,9 @@ describe("rewrite logs never contain user text (T044, Constitution I)", () => {
   it("success, fallback and failure paths log metadata only", async () => {
     const app = makeApp();
     await post(app, body());
-    mock.behaviours.set(HAIKU, { kind: "status", status: 503 });
+    mock.behaviours.set(FIRST, { kind: "status", status: 503 });
     await post(app, body());
-    for (const m of [HAIKU, LUNA, "google/gemini-3.5-flash-lite"])
+    for (const m of [FIRST, SECOND, "openai/gpt-6-luna"])
       mock.behaviours.set(m, { kind: "status", status: 500 });
     await post(app, body({ threadContext: "priya asked about the zoho invoice" }));
     await app.close();

@@ -147,7 +147,7 @@ describe("languages (Tamil, Tanglish, translate)", () => {
       ...over,
     });
 
-  it("dictation that has to be understood gets the prompt-or-text template", () => {
+  it("dictation that has to be understood gets the English-prompt template", () => {
     const { templateId, messages } = build({});
     expect(templateId).toBe("smart");
     expect(messages[0]!.content).toContain("structured prompt");
@@ -166,6 +166,11 @@ describe("languages (Tamil, Tanglish, translate)", () => {
     }
   });
 
+  it("dictation is a prompt unless it clearly isn't, and English either way", () => {
+    expect(templates.smart).toContain("If you are unsure, treat it as a prompt");
+    expect(templates.smart).toContain("natural English in the user's tone, whatever language");
+  });
+
   it("other dictation, and the modes the user chose, keep their own template", () => {
     expect(build({ transcript: "see you Friday" }).templateId).toBe("dictation");
     expect(build({ mode: "prompt" }).templateId).toBe("prompt");
@@ -177,6 +182,7 @@ describe("languages (Tamil, Tanglish, translate)", () => {
     expect(user({ mode: "email", languageHint: "tanglish" })).toContain(
       "<speech_language>Tanglish</speech_language>",
     );
+    expect(user({ languageHint: "ta" })).toContain("<speech_language>Tamil</speech_language>");
     expect(user({ mode: "email", languageHint: null })).not.toContain("<speech_language>");
   });
 

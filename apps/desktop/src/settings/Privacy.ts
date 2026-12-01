@@ -125,15 +125,15 @@ export function mountPrivacy(
         h(
           "li",
           {},
-          h("strong", {}, "Audio → ElevenLabs"),
-          " for speech recognition, straight from this PC. ElevenLabs may keep audio and " +
-            "transcripts under its own terms.",
+          h("strong", {}, "Audio → speech recognition through OpenRouter"),
+          ", by way of Sayvox's server, and only to providers that don't train on or keep your " +
+            "audio.",
         ),
         h(
           "li",
           {},
           h("strong", {}, "Text → your preset's AI model via OpenRouter"),
-          ", in Prompt and Email modes only, and only to providers that don't train on or keep " +
+          ", for everything except a few words of plain English, and only to providers that don't train on or keep " +
             "your text.",
         ),
         h(

@@ -270,7 +270,7 @@ export class DictationPipeline {
     let text = cleaned;
     let notice: string | undefined;
     let reviewMs = 0;
-    // Dictation needs no AI, unless the speech has to be understood first or may be a prompt.
+    // Dictation goes to the AI too, except a few words of plain English.
     const smart = needsSmartDictation(result.text, session.languageHint);
     const rewritten = (a.mode !== "dictation" || smart) && this.deps.rewrite !== undefined;
     if (rewritten && this.deps.rewrite) {

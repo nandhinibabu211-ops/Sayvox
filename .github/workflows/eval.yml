@@ -57,7 +57,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Run eval (all Balanced-preset models, with judge)
         if: env.OPENROUTER_API_KEY != ''
-        run: pnpm --filter @sayvox/eval quality --models anthropic/claude-haiku-5.5,openai/gpt-6-luna,google/gemini-3.5-flash-lite --judge
+        run: pnpm --filter @sayvox/eval quality --models google/gemini-3.6-flash,anthropic/claude-haiku-5.5,openai/gpt-6-luna --judge
       - name: Upload results
         if: always() && env.OPENROUTER_API_KEY != ''
         uses: actions/upload-artifact@v4

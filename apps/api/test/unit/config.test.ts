@@ -106,6 +106,7 @@ describe("ConfigService", () => {
   it("uses each model's lowest reasoning effort (Gemini Flash-Lite can't turn it off)", () => {
     const svc = new ConfigService(env, fakeRedis({}));
     expect(svc.reasoningEffort("google/gemini-3.5-flash-lite")).toBe("minimal");
+    expect(svc.reasoningEffort("google/gemini-3.6-flash")).toBe("minimal");
     expect(svc.reasoningEffort("anthropic/claude-haiku-5.5")).toBe("none");
     expect(svc.reasoningEffort("openai/gpt-6-luna")).toBe("none");
   });

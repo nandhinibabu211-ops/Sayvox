@@ -10,6 +10,7 @@ export const OPENROUTER = "https://openrouter.ai/api/v1/chat/completions";
 
 /** Lowest reasoning effort per model (research R2). */
 export const EFFORT: Record<string, "none" | "minimal"> = {
+  "google/gemini-3.6-flash": "minimal",
   "google/gemini-3.5-flash-lite": "minimal",
 };
 
