@@ -107,6 +107,19 @@ impl ChordMachine {
         self.held_mods() == self.binding.mods && !self.others_down()
     }
 
+    /// Forget keys outside the chord that are no longer down. Windows doesn't always report
+    /// a release (Win+L, an administrator window, another app's simulated key-up), and a key
+    /// that looks held forever would block the chord. `current` is the key of the event being
+    /// handled, which the system's key state doesn't include yet.
+    pub fn forget_released(&mut self, current: u32, is_down: impl Fn(u32) -> bool) {
+        let mods = self.binding.mods;
+        self.down
+            .retain(|&vk| vk == current || modifier_bit(vk) & mods != 0 || is_down(vk));
+        if self.phase == Phase::Tainted {
+            self.phase = self.idle_or_tainted();
+        }
+    }
+
     /// Feed one key event at `now_ms`; returns the hotkey event it caused, if any.
     pub fn on_key(&mut self, key: KeyEvent, now_ms: u64) -> Option<HotkeyEvent> {
         let (code, is_down) = match key {
@@ -281,6 +294,42 @@ mod tests {
         s.on_key(Up(0x41), 20);
         s.on_key(Down(LCONTROL), 30);
         assert_eq!(s.on_key(Down(LSHIFT), 31), Some(HotkeyEvent::Press));
+    }
+
+    #[test]
+    fn a_key_whose_release_was_never_reported_does_not_block_the_chord() {
+        // Win+L: the lock screen takes both releases.
+        let mut s = m();
+        s.on_key(Down(LWIN), 0);
+        s.on_key(Down(0x4C), 10);
+        s.forget_released(LCONTROL, |_| false);
+        s.on_key(Down(LCONTROL), 5_000);
+        s.forget_released(LSHIFT, |_| false);
+        assert_eq!(s.on_key(Down(LSHIFT), 5_010), Some(HotkeyEvent::Press));
+    }
+
+    #[test]
+    fn a_lost_release_after_a_shortcut_rearms_the_chord() {
+        let mut s = m();
+        s.on_key(Down(LCONTROL), 0);
+        s.on_key(Down(LSHIFT), 0);
+        s.on_key(Down(0x54), 50);
+        s.on_key(Up(LSHIFT), 60);
+        s.on_key(Up(LCONTROL), 70); // the release of 'T' never arrives
+        s.forget_released(LCONTROL, |_| false);
+        s.on_key(Down(LCONTROL), 1_000);
+        s.forget_released(LSHIFT, |_| false);
+        assert_eq!(s.on_key(Down(LSHIFT), 1_010), Some(HotkeyEvent::Press));
+    }
+
+    #[test]
+    fn keys_that_are_really_held_still_block_the_chord() {
+        let mut s = m();
+        s.on_key(Down(0x41), 0);
+        s.forget_released(LCONTROL, |vk| vk == 0x41);
+        s.on_key(Down(LCONTROL), 10);
+        s.forget_released(LSHIFT, |vk| vk == 0x41);
+        assert_eq!(s.on_key(Down(LSHIFT), 20), None);
     }
 
     #[test]
