@@ -60,6 +60,7 @@ for (const model of models) {
       mode: c.mode,
       targetApp: c.targetApp,
       transcript: c.transcript,
+      languageHint: c.language === "tanglish" ? "tanglish" : null,
       threadContext: c.threadContext,
     });
     try {

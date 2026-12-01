@@ -23,6 +23,9 @@ export interface RewriteDeps {
   now?: () => Date;
 }
 
+/** Room for a long dictation: the answer must never be cut off in the middle. */
+export const rewriteMaxTokens = (chars: number) => Math.min(4_000, Math.max(600, chars));
+
 /**
  * POST /v1/rewrite (Story 3.3, contracts/rewrite-sse.md): streams `meta`, `token`*,
  * `fallback`*, then exactly one of `done` / `error`. Validation and ownership errors are
@@ -47,12 +50,14 @@ export function registerRewriteRoutes(app: FastifyInstance, deps: RewriteDeps): 
       if (!ok) throw new ApiError("RATE_LIMITED", "This dictation was already rewritten");
     }
 
-    const preset = await deps.store.preset(user.id);
+    const { preset, languageHint, vocabulary } = await deps.store.prefs(user.id);
     const models = (await deps.config.presets())[preset];
     const { messages } = buildMessages({
       mode: body.mode,
       targetApp: body.targetApp,
       transcript: body.transcript,
+      languageHint,
+      vocabulary,
       threadContext: body.threadContext,
     });
 
@@ -100,6 +105,7 @@ export function registerRewriteRoutes(app: FastifyInstance, deps: RewriteDeps): 
       for await (const ev of orchestrate({
         models,
         messages,
+        maxTokens: rewriteMaxTokens(body.transcript.length),
         effortFor: (slug) => deps.config.reasoningEffort(slug),
         complete: deps.complete,
         signal: abort.signal,

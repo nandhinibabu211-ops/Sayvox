@@ -17,6 +17,7 @@ export interface OrchestrateInput {
   messages: ChatMessage[];
   effortFor: (slug: string) => ReasoningEffort;
   complete: StreamCompletion;
+  maxTokens?: number;
   /** Client went away: abort the upstream request. */
   signal?: AbortSignal;
   ttftMs?: number;
@@ -80,7 +81,12 @@ export async function* orchestrate(input: OrchestrateInput): AsyncGenerator<Orch
     try {
       const iterator = input
         .complete(
-          { model, messages: input.messages, reasoningEffort: input.effortFor(model) },
+          {
+            model,
+            messages: input.messages,
+            reasoningEffort: input.effortFor(model),
+            ...(input.maxTokens ? { maxTokens: input.maxTokens } : {}),
+          },
           controller.signal,
         )
         [Symbol.asyncIterator]();

@@ -422,9 +422,9 @@ const BASE_CASES: EvalCase[] = [
     language: "tanglish",
     source: "synthetic-text",
     transcript: "um naalaiku evening 4 mani ku client call irukku apparam report send pannanum",
-    // Dictation keeps the user's own words, Tamil included; it only cleans up.
-    requiredFacts: ["naalaiku", "4", "client", "report"],
-    forbidden: ["um "],
+    // Tanglish that isn't a prompt comes out as plain English, without headings.
+    requiredFacts: ["tomorrow", "4", "client", "report"],
+    forbidden: ["um ", "naalaiku", "Goal:"],
   },
   {
     id: "dict-tanglish-correction",
@@ -435,6 +435,49 @@ const BASE_CASES: EvalCase[] = [
     transcript: "invoice amount 45000 illa illa 54000 rupees nu podunga",
     requiredFacts: ["54"],
     forbidden: ["45000", "45,000"],
+  },
+  {
+    id: "dict-tanglish-is-a-prompt",
+    mode: "dictation",
+    targetApp: "notepad.exe",
+    language: "tanglish",
+    source: "synthetic-text",
+    transcript:
+      "oru landing page create பண்ணு React la hero section pricing section venum dark theme ah irukanum mobile layum correct ah work aaganum",
+    requiredFacts: ["landing page", "React", "pricing", "dark"],
+    forbidden: ["venum", "பண்ணு"],
+    sections: ["Goal:"],
+  },
+  {
+    id: "dict-tamil-only-prompt",
+    mode: "dictation",
+    targetApp: "notepad.exe",
+    language: "tanglish",
+    source: "synthetic-text",
+    transcript: "லாகின் பேஜ்ல பாஸ்வேர்ட் தப்பா கொடுத்தா எரர் மெசேஜ் வரல அத சரி பண்ணி ஒரு டெஸ்ட் எழுது",
+    requiredFacts: ["login", "password", "error message", "test"],
+    sections: ["Goal:"],
+  },
+  {
+    id: "dict-english-is-a-prompt",
+    mode: "dictation",
+    targetApp: "notepad.exe",
+    language: "en-IN",
+    source: "synthetic-text",
+    transcript:
+      "please investigate why the popup stays on screen and fix it properly then add a test",
+    requiredFacts: ["popup", "test"],
+    sections: ["Goal:"],
+  },
+  {
+    id: "dict-tanglish-request-to-a-person",
+    mode: "dictation",
+    targetApp: "notepad.exe",
+    language: "tanglish",
+    source: "synthetic-text",
+    transcript: "Kavya நாளைக்கு invoice அனுப்பிடு client கேட்டுட்டே இருக்காங்க",
+    requiredFacts: ["Kavya", "tomorrow", "invoice", "client"],
+    forbidden: ["Goal:", "நாளைக்கு"],
   },
   {
     id: "prompt-tanglish-login-bug",

@@ -11,7 +11,6 @@ import { keys } from "./lib/redis/keys";
 import { createIdTokenVerifier } from "./modules/auth/verifier";
 import { createScribeTokenMinter, SCRIBE_TOKEN_TTL_MS } from "./lib/elevenlabs/token";
 import { createTranscriber } from "./lib/openrouter/transcribe";
-import { createTanglishPass } from "./modules/stream/tanglish";
 import { openRouterUpstream } from "./modules/stream/upstream";
 import { startSweeper } from "./modules/session/sweeper";
 import { claimRewrite } from "./modules/limits/store";
@@ -159,11 +158,6 @@ const app = buildApp({
   stream: {
     takeTicket: (ticket) => takeTicket(redis, ticket),
     charge: createAudioCharger(database.db, redis),
-    postprocess: createTanglishPass({
-      models: async () => (await config.presets()).fastest,
-      effortFor: (slug) => config.reasoningEffort(slug),
-      complete: openRouter,
-    }),
     ...(env.STT_PROVIDER === "openrouter"
       ? {
           upstream: openRouterUpstream(transcriber, {

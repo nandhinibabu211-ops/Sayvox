@@ -72,7 +72,7 @@ export interface CommitResult {
 /**
  * How long to wait for the text after release. Covers the API's slowest useful path: two
  * speech models (5 s + 1 s per minute of audio each, transcribe.ts `attemptTimeoutMs`), the
- * Tanglish pass (3 s) and the network. Normally the text arrives in about a second.
+ * network and some slack (3 s). Normally the text arrives in about a second.
  */
 export function commitWaitMs(audioBase64Chars: number): number {
   const seconds = (audioBase64Chars * 3) / 4 / (SAMPLE_RATE * 2);

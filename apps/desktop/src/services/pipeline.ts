@@ -1,9 +1,10 @@
-import type {
-  InsertMode,
-  Mode,
-  RewriteRequest,
-  SessionEndRequest,
-  SessionStartResponse,
+import {
+  needsSmartDictation,
+  type InsertMode,
+  type Mode,
+  type RewriteRequest,
+  type SessionEndRequest,
+  type SessionStartResponse,
 } from "@sayvox/shared";
 import { ReviewGate, type ReviewDecision } from "../overlay/review";
 import { errorFor, type OverlayState } from "../overlay/state";
@@ -269,7 +270,9 @@ export class DictationPipeline {
     let text = cleaned;
     let notice: string | undefined;
     let reviewMs = 0;
-    const rewritten = a.mode !== "dictation" && this.deps.rewrite !== undefined;
+    // Dictation needs no AI, unless the speech has to be understood first or may be a prompt.
+    const smart = needsSmartDictation(result.text, session.languageHint);
+    const rewritten = (a.mode !== "dictation" || smart) && this.deps.rewrite !== undefined;
     if (rewritten && this.deps.rewrite) {
       this.show({ kind: "rewriting", text: "", mode: a.mode });
       try {
