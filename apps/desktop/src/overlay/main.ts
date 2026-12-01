@@ -16,7 +16,7 @@ import { credentialSessionStore } from "../services/session";
 import { parseCached, SETTINGS_CACHE_KEY, SettingsStore } from "../services/settingsStore";
 import { TokenCache } from "../services/tokenCache";
 import { REVIEW_HINT } from "./review";
-import { errorFor, type OverlayState } from "./state";
+import { drawnFor, errorFor, type OverlayState } from "./state";
 import { startTelemetry } from "../telemetry";
 import { ProductAnalytics } from "../telemetry/analytics";
 import { ClientConfigWatcher, trayText } from "../updates/clientConfig";
@@ -80,13 +80,16 @@ function fit(): void {
 
 let lastReported = 0;
 function render(s: OverlayState): void {
-  // Tell the Rust watchdog this page is alive (at most every 500 ms while streaming).
+  // Rust shows or hides the window for this state, and its watchdog sees the page is alive
+  // (at most every 500 ms while streaming).
   const t = Date.now();
+  const drawn = drawnFor(s.kind);
   if (t - lastReported > 500 || s.kind !== "rewriting") {
     lastReported = t;
-    void invoke("overlay_rendered").catch(() => {});
+    void invoke("overlay_drawn", { drawn }).catch(() => {});
   }
   root.dataset["state"] = s.kind;
+  root.dataset["drawn"] = drawn;
   label.textContent = LABELS[s.kind];
   action.hidden = true;
   onAction = undefined;
@@ -99,7 +102,6 @@ function render(s: OverlayState): void {
     case "hidden":
       text.textContent = "";
       fit();
-      void invoke("overlay_hide");
       return;
     case "listening":
     case "transcribing":

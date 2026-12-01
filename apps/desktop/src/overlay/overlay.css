@@ -41,6 +41,11 @@ body {
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
 }
 
+/* Nothing to show: draw nothing, even if the window is on screen for a moment. */
+#overlay[data-drawn="hidden"] {
+  visibility: hidden;
+}
+
 .dot {
   width: 10px;
   height: 10px;

@@ -1,7 +1,7 @@
 //! Native side of the dictation loop (Stories 1.3–1.7).
 //!
-//! Hotkey events are handled here, not in JavaScript, so a press starts the microphone and
-//! shows the overlay immediately. The web side (overlay window) owns the network parts.
+//! Hotkey events are handled here, not in JavaScript, so a press starts the microphone
+//! immediately. The web side (overlay window) owns the network parts.
 //!
 //! Everything goes to the web side over ONE ordered binary channel: audio chunks as raw
 //! 16 kHz PCM16 LE bytes, control events as JSON. Audio and control messages are merged
@@ -117,7 +117,7 @@ fn handle_hotkeys(app: AppHandle, rx: Receiver<HotkeyEvent>) {
                 let translate = ev == HotkeyEvent::PressTranslate;
                 // Read the target app before the overlay appears.
                 let target = crate::active_app::foreground_app_id();
-                overlay::watch_press(&app);
+                overlay::pressed(&app);
                 // Press goes out before the mic starts, so the page never sees a chunk or a
                 // microphone error for a dictation it hasn't heard of yet.
                 send(DictationEvent::Press {
@@ -126,7 +126,6 @@ fn handle_hotkeys(app: AppHandle, rx: Receiver<HotkeyEvent>) {
                     translate,
                 });
                 state.audio.begin();
-                overlay::show(&app);
                 if crate::selection::enabled() {
                     let outbound = state.outbound.clone();
                     std::thread::spawn(move || {
@@ -155,14 +154,15 @@ fn handle_hotkeys(app: AppHandle, rx: Receiver<HotkeyEvent>) {
             }
             HotkeyEvent::Release { .. } => {
                 generation.fetch_add(1, Ordering::SeqCst);
+                overlay::ended(&app);
                 // end() returns only after the tail chunk is queued, so Release follows it.
                 let audio_seconds = state.audio.end();
                 send(DictationEvent::Release { t, audio_seconds });
             }
             HotkeyEvent::Cancel => {
                 generation.fetch_add(1, Ordering::SeqCst);
+                overlay::ended(&app);
                 let _ = state.audio.end();
-                overlay::hide(&app);
                 send(DictationEvent::Cancel { t });
             }
             HotkeyEvent::Review { accept } => send(DictationEvent::Review { accept }),
