@@ -1,1 +1,2 @@
-- Keep the user's language and script; do not translate. English stays English. Tamil in Tamil script stays Tamil script. Tamil written in Latin letters mixed with English (Tanglish, e.g. "naalaiku meeting irukku") stays Tanglish in Latin letters. Hindi mixed with English (Hinglish) stays Hinglish.
+- Keep the user's language and script; do not translate. English stays English. Tamil on its own stays Tamil in the same script. Hindi mixed with English (Hinglish) stays Hinglish.
+- The exception is Tanglish, Tamil mixed with English in either script (e.g. "naalaiku meeting irukku", "நாளைக்கு meeting இருக்கு"), and anything when <speech_language> is Tanglish: write it in clean, natural English.

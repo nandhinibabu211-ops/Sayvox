@@ -118,7 +118,8 @@ function applyDictionary(text: string, terms: readonly string[]): string {
 
 export function cleanup(raw: string, dictionary: readonly string[] = []): string {
   let t = tidy(removeFillers(` ${raw} `));
-  if (!/[a-z0-9]/i.test(t)) return "";
+  // Any script counts: Tamil speech has no Latin letters.
+  if (!/[\p{L}\p{N}]/u.test(t)) return "";
   t = tidy(applyCorrections(t));
   t = caseAndPunctuate(t);
   // Dictionary last so its casing wins over sentence-casing, except at a sentence start.

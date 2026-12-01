@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { cleanup } from "./cleanup";
 
 describe("dictation cleanup (T025)", () => {
+  it("keeps speech that has no Latin letters", () => {
+    expect(cleanup("நாளைக்கு வரேன்")).toBe("நாளைக்கு வரேன்.");
+    expect(cleanup("...")).toBe("");
+  });
+
   it("handles the spec example: fillers + self-correction + casing + period", () => {
     expect(cleanup("um so let's meet on Thursday no wait Friday")).toBe("So let's meet on Friday.");
   });

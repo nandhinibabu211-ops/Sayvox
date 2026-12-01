@@ -16,11 +16,17 @@
 | **Auto-detect** (default) | English / Tamil | Each dictation in the language you spoke (Tamil in Tamil script) |
 | **English**, **English (India)** | English | English |
 | **Tamil** | Tamil | Tamil script (தமிழ்) |
-| **Tanglish** | Tamil + English mixed | Tamil words in English letters, English words as English: "naalaiku meeting irukku" |
+| **Tanglish** | Tamil + English mixed | English: a structured prompt if you are dictating one for an AI tool, otherwise plain English text |
 | **Hinglish** | Hindi + English mixed | The same mix |
 
-The AI never translates in Dictation, Prompt or Email mode: it keeps your language and the
-way you write it. Only the **English** shortcut/mode changes the language.
+Auto-detect treats Tamil mixed with English as Tanglish too. A prompt for an AI tool, spoken in
+any language and into any app, becomes a structured English prompt: Dictation sends Tamil,
+Tanglish and anything that sounds like a prompt to the AI, which decides; other English stays
+local. Otherwise Dictation and Email keep your language. The **English** shortcut/mode turns any
+language into English.
+
+Words it keeps mishearing (names, products): add them in Settings → Dictionary. They go to the
+speech model and to the AI, which fixes clear mishearings of them.
 
 ## 3. Modes: what Sayvox does with your words
 

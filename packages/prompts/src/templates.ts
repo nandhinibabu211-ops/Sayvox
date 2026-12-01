@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
  * Server-side only (reads files with node:fs); the desktop app never imports this.
  */
 
-export type TemplateId = "dictation" | "prompt" | "email" | "chat" | "translate" | "tanglish";
+export type TemplateId = "dictation" | "prompt" | "email" | "chat" | "translate" | "smart";
 
 function load(name: string): string {
   return readFileSync(new URL(`./templates/${name}.md`, import.meta.url), "utf8")
@@ -18,16 +18,16 @@ function load(name: string): string {
 }
 
 const SHARED_RULES = load("shared-rules");
-/** Every mode except translate (whose job is changing the language) and the Tanglish pass. */
+/** The modes that write in the language spoken; the others choose the language themselves. */
 const KEEP_LANGUAGE = load("keep-language");
 const keep = (name: string) => `${load(name)}\n\n${SHARED_RULES}\n${KEEP_LANGUAGE}`;
 
 export const templates: Readonly<Record<TemplateId, string>> = Object.freeze({
   dictation: keep("dictation"),
-  prompt: keep("prompt"),
+  prompt: `${load("prompt")}\n\n${SHARED_RULES}`,
   email: keep("email"),
   chat: keep("chat"),
   translate: `${load("translate")}\n\n${SHARED_RULES}`,
-  /** Not a mode: the Tanglish script pass on speech-to-text output (languageHint tanglish). */
-  tanglish: `${load("tanglish")}\n\n${SHARED_RULES}`,
+  /** Not a mode: dictation that has to be understood first (needsSmartDictation). */
+  smart: `${load("smart")}\n\n${SHARED_RULES}`,
 });

@@ -6,7 +6,6 @@ import { scribeUpstreamUrl } from "../../lib/elevenlabs/realtime";
 import type { ChargeAudio } from "./charge";
 import { COMMIT_MESSAGE, parseAudioChunk } from "./meter";
 import type { StreamTicketData } from "./ticket";
-import type { TranscriptPostprocess } from "./tanglish";
 import { elevenLabsUpstream, type SttUpstream, type UpstreamFactory } from "./upstream";
 
 /**
@@ -29,8 +28,6 @@ export const STREAM_PROTOCOL = "sayvox.stream.v1";
 export interface StreamDeps {
   takeTicket: (ticket: string) => Promise<StreamTicketData | null>;
   charge: ChargeAudio;
-  /** Applied to each committed transcript before the client sees it (the Tanglish pass). */
-  postprocess?: TranscriptPostprocess;
   /** Speech-to-text upstream; default ElevenLabs Scribe realtime at `upstreamUrl`. */
   upstream?: UpstreamFactory;
   /** Upstream Scribe URL for a ticket (tests point it at a mock server). */
@@ -141,20 +138,7 @@ export function registerStreamProxy(app: FastifyInstance, deps: StreamDeps): voi
       message: (text) => {
         // Message type only (never the transcript) for the "stream ended" line.
         upstreamEvent = /"message_type":"([a-z_]+)"/.exec(text)?.[1] ?? upstreamEvent;
-        if (!deps.postprocess || !text.includes('"committed_transcript"')) return toClient(text);
-        let m: { message_type?: string; text?: unknown };
-        try {
-          m = JSON.parse(text) as typeof m;
-        } catch {
-          return toClient(text);
-        }
-        if (m.message_type !== "committed_transcript" || typeof m.text !== "string") {
-          return toClient(text);
-        }
-        void deps
-          .postprocess(m.text, t)
-          .catch(() => m.text as string)
-          .then((out) => toClient(JSON.stringify({ ...m, text: out })));
+        toClient(text);
       },
       close: (code) => finish(code),
     });

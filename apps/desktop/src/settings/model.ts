@@ -100,7 +100,7 @@ export const LANGUAGE_CHOICES: readonly { value: LanguageHint; label: string }[]
   { value: "en", label: "English" },
   { value: "en-IN", label: "English (India)" },
   { value: "ta", label: "Tamil (தமிழ்)" },
-  { value: "tanglish", label: "Tanglish (Tamil in English letters + English)" },
+  { value: "tanglish", label: "Tanglish (writes English)" },
   { value: "hinglish", label: "Hinglish (Hindi + English)" },
 ];
 

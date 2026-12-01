@@ -101,8 +101,8 @@ async function errorMessage(res: Response): Promise<string> {
 }
 
 /**
- * How long one model may take: 5 s plus 1 s per minute of audio. Two models and the Tanglish
- * pass (3 s) then fit inside the client's commit wait (scribeClient.ts `commitWaitMs`), so the
+ * How long one model may take: 5 s plus 1 s per minute of audio. Two models
+ * then fit inside the client's commit wait (scribeClient.ts `commitWaitMs`), so the
  * fallback model's answer still reaches the user.
  */
 export function attemptTimeoutMs(pcmBytes: number): number {

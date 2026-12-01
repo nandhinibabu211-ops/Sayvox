@@ -72,7 +72,7 @@ describe("createTranscriber (OpenRouter /audio/transcriptions)", () => {
     expect(r.model).toBe(models[1]);
   });
 
-  it("leaves the client time for the fallback model and the Tanglish pass", () => {
+  it("leaves the client time for the fallback model", () => {
     for (const seconds of [1, 60, 300]) {
       const bytes = seconds * 32_000;
       const worst = 2 * attemptTimeoutMs(bytes) + 3_000;

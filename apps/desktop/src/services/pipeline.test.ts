@@ -203,6 +203,40 @@ describe("DictationPipeline (US1)", () => {
     expect(h.states.at(-1)).toEqual({ kind: "hidden" });
   });
 
+  it("rewrites dictated Tanglish, and plain English stays local", async () => {
+    const rewrite = vi.fn(async () => ({
+      text: "I have a client meeting tomorrow.",
+      model: "m",
+      ttftMs: 1,
+      totalMs: 2,
+      fallbackUsed: false,
+    }));
+    const h = harness({ rewrite, transcript: "நாளைக்கு client meeting இருக்கு" });
+    await h.p.onEvent({ kind: "press", t: 0 });
+    await h.p.onEvent({ kind: "release", t: 1_000, audioSeconds: 0.9 });
+    expect(rewrite).toHaveBeenCalledTimes(1);
+    expect(h.insert).toHaveBeenCalledWith("I have a client meeting tomorrow.");
+
+    const en = harness({ rewrite });
+    await en.p.onEvent({ kind: "press", t: 0 });
+    await en.p.onEvent({ kind: "release", t: 1_000, audioSeconds: 0.9 });
+    expect(rewrite).toHaveBeenCalledTimes(1);
+  });
+
+  it("pastes Tanglish as heard when the AI is unavailable, and never drops Tamil", async () => {
+    const rewrite = vi.fn(async () => Promise.reject(new Error("down")));
+    const h = harness({ rewrite, transcript: "நாளைக்கு client meeting இருக்கு" });
+    await h.p.onEvent({ kind: "press", t: 0 });
+    await h.p.onEvent({ kind: "release", t: 1_000, audioSeconds: 0.9 });
+    expect(h.insert).toHaveBeenCalledWith("நாளைக்கு client meeting இருக்கு.");
+
+    const ta = harness({ rewrite, transcript: "நாளைக்கு வரேன்" }); // Tamil only
+    await ta.p.onEvent({ kind: "press", t: 0 });
+    await ta.p.onEvent({ kind: "release", t: 1_000, audioSeconds: 0.9 });
+    expect(ta.insert).toHaveBeenCalledWith("நாளைக்கு வரேன்.");
+    expect(rewrite).toHaveBeenCalledTimes(2);
+  });
+
   it("a delayed hide never closes the notch of a newer dictation", async () => {
     const later: (() => void)[] = [];
     const h = harness({ schedule: (fn) => later.push(fn) });

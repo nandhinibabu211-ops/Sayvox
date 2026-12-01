@@ -7,7 +7,13 @@ import {
   streamRewrite,
   streamUrl,
 } from "@sayvox/client";
-import type { Mode, SessionStartResponse, SettingsResponse, UsageResponse } from "@sayvox/shared";
+import {
+  needsSmartDictation,
+  type Mode,
+  type SessionStartResponse,
+  type SettingsResponse,
+  type UsageResponse,
+} from "@sayvox/shared";
 import { initializeApp } from "firebase/app";
 import {
   initializeAuth,
@@ -262,7 +268,8 @@ async function stop(): Promise<void> {
   try {
     await r.ready;
     stopAudio(r);
-    sessionId = (await r.session).sessionId;
+    const session = await r.session;
+    sessionId = session.sessionId;
     if (!r.scribe) throw new Error("no stream");
     live.textContent = "Transcribing…";
     const committed = await r.scribe.commit();
@@ -275,7 +282,7 @@ async function stop(): Promise<void> {
       return;
     }
     meta.textContent = "";
-    if (m !== "dictation") {
+    if (m !== "dictation" || needsSmartDictation(text, session.languageHint)) {
       live.textContent = "Writing…";
       out.value = "";
       try {

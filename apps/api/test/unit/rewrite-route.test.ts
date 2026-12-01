@@ -19,10 +19,12 @@ let logs = "";
 const records: RewriteResult[] = [];
 let sessionStatus: string | null = "started";
 let claimAllowed = true;
+let languageHint: string | null = null;
+let vocabulary: string[] = [];
 
 const store: RewriteStore = {
   sessionStatus: async (_u, id) => (id === SESSION ? sessionStatus : null),
-  preset: async () => "balanced",
+  prefs: async () => ({ preset: "balanced", languageHint, vocabulary }),
   record: async (_u, _s, r) => {
     records.push(r);
   },
@@ -101,6 +103,8 @@ beforeEach(() => {
   logs = "";
   sessionStatus = "started";
   claimAllowed = true;
+  languageHint = null;
+  vocabulary = [];
 });
 
 describe("POST /v1/rewrite (T042, contracts/rewrite-sse.md)", () => {
@@ -147,6 +151,22 @@ describe("POST /v1/rewrite (T042, contracts/rewrite-sse.md)", () => {
     expect(messages[1]!.content).toBe(
       `<target_app>cursor.exe</target_app>\n<transcript>${SECRET}</transcript>`,
     );
+    await app.close();
+  });
+
+  it("uses the user's language and dictionary, with room for a long answer", async () => {
+    languageHint = "tanglish";
+    vocabulary = ["Sayvox"];
+    const app = makeApp();
+    const transcript = "naalaiku meeting irukku ".repeat(50);
+    await post(app, body({ mode: "dictation", targetApp: "notepad.exe", transcript }));
+    const req = mock.requests[0]!.body;
+    const messages = req["messages"] as { content: string }[];
+    expect(messages[0]!.content).toContain("structured prompt if the user is dictating a prompt");
+    expect(messages[1]!.content).toContain("<vocabulary>Sayvox</vocabulary>");
+    expect(req["max_tokens"]).toBe(transcript.length);
+    expect(logs).not.toContain("naalaiku");
+    expect(logs).not.toContain("Sayvox");
     await app.close();
   });
 
