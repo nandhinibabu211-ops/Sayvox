@@ -25,6 +25,23 @@ export type OverlayState =
       micProblem?: "windows-off" | "no-device";
     };
 
+/**
+ * What the window should do for a state. After release the work goes on in the background:
+ * only messages the user must see bring the notch back.
+ */
+export function drawnFor(kind: OverlayState["kind"]): "hidden" | "listening" | "message" {
+  switch (kind) {
+    case "listening":
+      return "listening";
+    case "review":
+    case "blocked":
+    case "error":
+      return "message";
+    default:
+      return "hidden";
+  }
+}
+
 export const INSERTED_HIDE_MS = 800;
 export const ERROR_HIDE_MS = 3_000;
 
