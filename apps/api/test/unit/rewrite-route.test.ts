@@ -162,7 +162,7 @@ describe("POST /v1/rewrite (T042, contracts/rewrite-sse.md)", () => {
     await post(app, body({ mode: "dictation", targetApp: "notepad.exe", transcript }));
     const req = mock.requests[0]!.body;
     const messages = req["messages"] as { content: string }[];
-    expect(messages[0]!.content).toContain("structured prompt if the user is dictating a prompt");
+    expect(messages[0]!.content).toContain("clear, structured prompt in English");
     expect(messages[1]!.content).toContain("<vocabulary>Sayvox</vocabulary>");
     expect(req["max_tokens"]).toBe(transcript.length);
     expect(logs).not.toContain("naalaiku");
