@@ -101,6 +101,8 @@ export function registerRewriteRoutes(app: FastifyInstance, deps: RewriteDeps): 
     });
 
     let fallbackUsed = false;
+    /** Characters streamed back; counted, never kept. */
+    let resultChars = 0;
     try {
       for await (const ev of orchestrate({
         models,
@@ -113,6 +115,7 @@ export function registerRewriteRoutes(app: FastifyInstance, deps: RewriteDeps): 
         ...(deps.totalMs ? { totalMs: deps.totalMs } : {}),
       })) {
         lastWrite = Date.now();
+        if (ev.event === "token") resultChars += [...ev.data.text].length;
         if (ev.event === "fallback") {
           fallbackUsed = true;
           req.log.warn(
@@ -135,6 +138,7 @@ export function registerRewriteRoutes(app: FastifyInstance, deps: RewriteDeps): 
                 fallbackUsed,
                 inputTokens: ev.data.inputTokens,
                 outputTokens: ev.data.outputTokens,
+                resultChars,
                 ttftMs: ev.data.ttftMs,
                 totalMs: ev.data.totalMs,
                 llmCostUsd: llmCostUsd(
@@ -164,6 +168,7 @@ export function registerRewriteRoutes(app: FastifyInstance, deps: RewriteDeps): 
                 fallbackUsed: true,
                 inputTokens: 0,
                 outputTokens: 0,
+                resultChars: 0,
                 ttftMs: null,
                 totalMs: 0,
                 llmCostUsd: 0,

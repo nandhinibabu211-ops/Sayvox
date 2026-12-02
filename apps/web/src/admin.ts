@@ -1,0 +1,203 @@
+import { initializeApp } from "firebase/app";
+import {
+  initializeAuth,
+  inMemoryPersistence,
+  signInWithEmailAndPassword,
+  signOut,
+  type User,
+} from "firebase/auth";
+import { apiErrorMessage, ApiFailure } from "./appMessages";
+import { authErrorMessage } from "./authMessages";
+import { webConfig } from "./config";
+import { sortUsers, type AdminUsage, type SortKey } from "./adminData";
+
+/**
+ * Admin page (admin.html): usage per user from GET /v1/admin/usage. The API decides who is
+ * an admin (ADMIN_EMAILS); this page only shows what it returns. Sign-in lives in memory.
+ */
+const config = webConfig();
+const auth = initializeAuth(
+  initializeApp({
+    apiKey: config.apiKey,
+    authDomain: config.authDomain,
+    projectId: "sayvox-app-2026",
+  }),
+  { persistence: inMemoryPersistence },
+);
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const status = $<HTMLParagraphElement>("status");
+const daysSelect = $<HTMLSelectElement>("days");
+let user: User | null = null;
+let data: AdminUsage | null = null;
+let sort: { key: SortKey; dir: 1 | -1 } = { key: "dictations", dir: -1 };
+
+const show = (text: string, isError = false) => {
+  status.textContent = text;
+  status.classList.toggle("error", isError);
+};
+const fmt = (n: number) => n.toLocaleString("en-IN");
+const money = (n: number) => `$${n.toFixed(n < 1 ? 4 : 2)}`;
+const when = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
+
+function cell(text: string, cls?: string): HTMLTableCellElement {
+  const td = document.createElement("td");
+  td.textContent = text;
+  if (cls) td.className = cls;
+  return td;
+}
+
+function renderTotals(d: AdminUsage): void {
+  const t = d.totals;
+  const tiles: [string, string][] = [
+    ["Active users", fmt(t.users)],
+    ["Prompts", fmt(t.dictations)],
+    ["AI rewrites", fmt(t.aiRewrites)],
+    ["Characters spoken", fmt(t.speechChars)],
+    ["Characters written", fmt(t.resultChars)],
+    ["Tokens", fmt(t.inputTokens + t.outputTokens)],
+    ["Audio minutes", fmt(t.audioMinutes)],
+    ["Cost (US$)", money(t.costUsd)],
+  ];
+  $<HTMLDivElement>("totals").replaceChildren(
+    ...tiles.map(([name, value]) => {
+      const div = document.createElement("div");
+      div.className = "tile";
+      const v = document.createElement("div");
+      v.className = "value";
+      v.textContent = value;
+      const n = document.createElement("div");
+      n.className = "name";
+      n.textContent = name;
+      div.append(v, n);
+      return div;
+    }),
+  );
+}
+
+function renderUsers(d: AdminUsage): void {
+  const body = $<HTMLTableElement>("users").tBodies[0]!;
+  const rows = sortUsers(d.users, sort.key, sort.dir).map((u) => {
+    const tr = document.createElement("tr");
+    tr.append(
+      cell(u.email),
+      cell(fmt(u.dictations), "num"),
+      cell(fmt(u.aiRewrites), "num"),
+      cell(fmt(u.speechChars), "num"),
+      cell(fmt(u.resultChars), "num"),
+      cell(fmt(u.inputTokens + u.outputTokens), "num"),
+      cell(fmt(u.audioMinutes), "num"),
+      cell(money(u.costUsd), "num"),
+      cell(when(u.lastActive)),
+    );
+    return tr;
+  });
+  if (!rows.length) rows.push(emptyRow(9, "No dictations in this period."));
+  body.replaceChildren(...rows);
+  for (const th of $<HTMLTableElement>("users").querySelectorAll<HTMLElement>("th")) {
+    const on = th.dataset["key"] === sort.key;
+    if (on) th.setAttribute("aria-sort", sort.dir === 1 ? "ascending" : "descending");
+    else th.removeAttribute("aria-sort");
+  }
+}
+
+function emptyRow(span: number, text: string): HTMLTableRowElement {
+  const tr = document.createElement("tr");
+  const td = cell(text, "empty");
+  td.colSpan = span;
+  tr.append(td);
+  return tr;
+}
+
+function renderDaily(d: AdminUsage): void {
+  const rows = d.daily.map((day) => {
+    const tr = document.createElement("tr");
+    tr.append(
+      cell(day.day),
+      cell(fmt(day.activeUsers), "num"),
+      cell(fmt(day.dictations), "num"),
+      cell(fmt(day.speechChars), "num"),
+      cell(fmt(day.inputTokens + day.outputTokens), "num"),
+    );
+    return tr;
+  });
+  if (!rows.length) rows.push(emptyRow(5, "No dictations in this period."));
+  $<HTMLTableElement>("daily").tBodies[0]!.replaceChildren(...rows);
+}
+
+async function load(): Promise<void> {
+  if (!user) return;
+  show("Loading…");
+  try {
+    const res = await fetch(`${config.apiBaseUrl}/v1/admin/usage?days=${daysSelect.value}`, {
+      headers: { authorization: `Bearer ${await user.getIdToken()}` },
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as {
+        error?: { code?: string; message?: string };
+      } | null;
+      throw new ApiFailure(res.status, body?.error?.code, body?.error?.message);
+    }
+    data = (await res.json()) as AdminUsage;
+    renderTotals(data);
+    renderUsers(data);
+    renderDaily(data);
+    $<HTMLSpanElement>("updated").textContent = `Updated ${when(new Date().toISOString())}`;
+    show("");
+  } catch (err) {
+    if (err instanceof ApiFailure && err.status === 403) {
+      show("This account isn't an admin. Sign in with an admin account.", true);
+      $<HTMLElement>("admin-view").hidden = true;
+      return;
+    }
+    show(apiErrorMessage(err), true);
+  }
+}
+
+function showAdmin(signedIn: boolean): void {
+  $<HTMLElement>("signin-view").hidden = signedIn;
+  $<HTMLElement>("admin-view").hidden = !signedIn;
+  $<HTMLButtonElement>("signout").hidden = !signedIn;
+  $<HTMLSpanElement>("who").textContent = signedIn ? (user?.email ?? "") : "";
+}
+
+if (!config.apiBaseUrl) show("This page isn't connected to a Sayvox server yet.", true);
+
+$<HTMLFormElement>("signin-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  show("Signing in…");
+  signInWithEmailAndPassword(
+    auth,
+    $<HTMLInputElement>("email").value.trim(),
+    $<HTMLInputElement>("password").value,
+  )
+    .then((cred) => {
+      user = cred.user;
+      $<HTMLInputElement>("password").value = "";
+      showAdmin(true);
+      void load();
+    })
+    .catch((err: unknown) => show(authErrorMessage((err as { code?: string }).code), true));
+});
+
+$<HTMLButtonElement>("signout").addEventListener("click", () => {
+  void signOut(auth).finally(() => {
+    user = null;
+    data = null;
+    showAdmin(false);
+    show("Signed out.");
+  });
+});
+
+daysSelect.addEventListener("change", () => void load());
+$<HTMLButtonElement>("refresh").addEventListener("click", () => void load());
+
+for (const th of $<HTMLTableElement>("users").querySelectorAll<HTMLElement>("th[data-key]")) {
+  th.addEventListener("click", () => {
+    const key = th.dataset["key"] as SortKey;
+    sort = { key, dir: sort.key === key ? (sort.dir === 1 ? -1 : 1) : key === "email" ? 1 : -1 };
+    if (data) renderUsers(data);
+  });
+}

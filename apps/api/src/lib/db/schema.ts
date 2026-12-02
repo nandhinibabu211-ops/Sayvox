@@ -156,6 +156,10 @@ export const sessions = pgTable(
     keytermsUsed: boolean("keyterms_used").notNull().default(false),
     /** Session cap given to the client and to ElevenLabs for this session. */
     maxSessionSeconds: integer("max_session_seconds").notNull().default(300),
+    /** How many characters the speech-to-text model wrote (a count only, never the text). */
+    speechChars: integer("speech_chars"),
+    /** How many characters the AI rewrite produced (a count only). */
+    resultChars: integer("result_chars"),
     inputTokens: integer("input_tokens"),
     outputTokens: integer("output_tokens"),
     ttftMs: integer("ttft_ms"),

@@ -108,6 +108,12 @@ variable "stt_provider" {
   }
 }
 
+variable "admin_emails" {
+  description = "Comma-separated emails allowed to open the admin page (/admin, GET /v1/admin/usage). Empty means no admins."
+  type        = string
+  default     = ""
+}
+
 variable "billing_enabled" {
   description = "Mount the Razorpay secrets. Add their versions in Secret Manager first."
   type        = bool

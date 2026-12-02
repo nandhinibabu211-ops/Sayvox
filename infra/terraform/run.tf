@@ -13,6 +13,7 @@ locals {
     RAZORPAY_PLAN_IDS           = var.razorpay_plan_ids
     DB_CONNECT_TIMEOUT_MS       = tostring(var.db_connect_timeout_ms)
     STT_PROVIDER                = var.stt_provider
+    ADMIN_EMAILS                = var.admin_emails
     # The web app (web.tf) calls the API from the browser; the desktop webview origins are
     # built in (apps/api/src/plugins/cors.ts).
     CORS_ORIGINS = "https://${local.name}-web-${data.google_project.this.number}.${var.region}.run.app"

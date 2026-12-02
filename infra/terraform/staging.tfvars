@@ -14,3 +14,5 @@ stt_provider  = "openrouter"
 provider_keys = ["OPENROUTER_API_KEY"]
 # Set after creating the AlloyDB Express instance (deploy.md "Staging database"):
 alloydb_psc_attachment = "projects/aeca1de70a693c723p-tp/regions/us-west1/serviceAttachments/alloydb-8402accf-5d0-aeca1de70a693c72-sa"
+# Who can open /admin (owner, 2026-12-02). Comma-separated.
+admin_emails = "nandhinibabu211@gmail.com"

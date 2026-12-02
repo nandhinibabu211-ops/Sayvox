@@ -19,17 +19,23 @@ export interface ChargeInput {
   at: Date;
   /** Provider-reported cost (OpenRouter); otherwise the Scribe rate is used. */
   costUsd?: number;
+  /** Length of the final transcript, in characters (the admin page shows counts only). */
+  speechChars?: number;
 }
 
 export type ChargeAudio = (c: ChargeInput) => Promise<void>;
 
 export function createAudioCharger(db: Db, redis: Redis): ChargeAudio {
-  return async ({ userId, sessionId, seconds, keytermsUsed, at, costUsd }) => {
+  return async ({ userId, sessionId, seconds, keytermsUsed, at, costUsd, speechChars }) => {
     const s = Math.round(Math.max(0, seconds) * 100) / 100;
     const charged = await db.transaction(async (tx) => {
       const updated = await tx
         .update(sessions)
-        .set({ audioSeconds: s.toFixed(2), meteredAt: at })
+        .set({
+          audioSeconds: s.toFixed(2),
+          meteredAt: at,
+          ...(speechChars !== undefined ? { speechChars } : {}),
+        })
         .where(
           and(
             eq(sessions.id, sessionId),

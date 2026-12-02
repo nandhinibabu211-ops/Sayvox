@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
 import { registerHttpMetrics } from "./lib/otel/metrics";
+import { registerAdminRoutes, type AdminDeps } from "./modules/admin/routes";
 import { registerAccountRoutes, type AccountDeps } from "./modules/account/routes";
 import { registerBillingRoutes, type BillingDeps } from "./modules/billing/routes";
 import { registerUsageRoutes, type UsageDeps } from "./modules/usage/routes";
@@ -34,6 +35,8 @@ export interface BuildAppOptions {
   usage?: UsageDeps;
   /** /v1/billing/* (checkout and cancel need `auth`; the webhook is public, signed). */
   billing?: BillingDeps;
+  /** GET /v1/admin/usage; requires `auth` and an admin email. */
+  admin?: AdminDeps;
   /** WebSocket /v1/stream: metered Scribe proxy (audit SEC-03); auth is the session ticket. */
   stream?: StreamDeps;
   /** Browser origins allowed to call the API (desktop webview, web app). */
@@ -54,6 +57,7 @@ export function buildApp({
   usage,
   billing,
   stream,
+  admin,
   corsOrigins = DEFAULT_CORS_ORIGINS,
 }: BuildAppOptions): FastifyInstance {
   const app = Fastify({
@@ -111,6 +115,7 @@ export function buildApp({
     if (!auth) throw new Error("billing routes require auth");
     registerBillingRoutes(app, billing);
   }
+  if (admin) registerAdminRoutes(app, admin);
   if (stream) registerStreamProxy(app, stream);
 
   return app;
