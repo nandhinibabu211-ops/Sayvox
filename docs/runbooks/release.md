@@ -45,6 +45,29 @@ Workflow: `.github/workflows/release.yml`. Hosting: `infra/downloads/`.
 Clients in the rollout download in the background and install after 10 idle minutes
 (never during a dictation), or on the next start.
 
+## Staging updates (automatic)
+
+Every merge to `main` that touches the app (`apps/desktop`, `packages`, the lockfile) runs
+`.github/workflows/staging-build.yml`. It builds version `0.1.<run number>` against staging,
+signs the update package with `TAURI_SIGNING_PRIVATE_KEY` and publishes:
+
+- the package: `releases/staging/v0.1.N/` (immutable),
+- a download link: `releases/staging/latest/Sayvox-setup.exe`,
+- the manifest staging apps check: `updates/staging/latest.json` (written last).
+
+Installed staging apps check when `/v1/client-config` puts them in the rollout (staging:
+`rolloutPercent` 100), at start and every 30 minutes. They download the update in the
+background, then the Sayvox window shows **Update available** with **Update** / **Later**
+once nothing is being dictated. Update installs and restarts Sayvox; Later asks again after
+4 hours or at the next start. A forced update (`minClientVersion`) uses the blocking
+"Update required" panel instead.
+
+Builds made before this channel existed check the production manifest, so install one
+staging build by hand (the download link above); from then on updates arrive in the app.
+
+To stop a bad staging update, upload an older `latest.json` from `releases/staging/` over
+`updates/staging/latest.json`, or set the kill switch.
+
 ## Stopping a bad release
 
 - **Halt the rollout:** `cfg:set rolloutPercent=0`. Installs that already updated stay on

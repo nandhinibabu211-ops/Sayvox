@@ -57,6 +57,14 @@ speak (it cycles Dictation → Prompt → Email → English for that one dictati
 **In the browser (`/app`):** hold the button or the **Space bar**, speak, let go, then **Copy**.
 Pick the mode (including English) and your language at the top of the page.
 
+## Updates
+
+When a new version is ready, Sayvox downloads it in the background and shows **Update
+available** in the Sayvox window (never in the middle of a dictation). Click **Update**:
+Sayvox closes, installs it and opens again in a few seconds, with your settings kept.
+**Later** asks again in 4 hours. Every update package is signed and checked before it
+installs. Staging builds update from every merge to `main` (docs/runbooks/release.md).
+
 ## Plans and pay as you go
 
 One **prompt** is one dictation (hold, speak, let go).

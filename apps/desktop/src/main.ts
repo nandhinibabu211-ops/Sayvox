@@ -17,6 +17,7 @@ import { listen } from "@tauri-apps/api/event";
 import { startTelemetry } from "./telemetry";
 import { ClientConfigWatcher } from "./updates/clientConfig";
 import { mountGate } from "./updates/gateView";
+import { mountUpdatePopup } from "./updates/updatePopup";
 import { fetchClientConfig } from "./updates/runtime";
 import { showMicHelp } from "./settings/micHelp";
 
@@ -38,6 +39,7 @@ startTelemetry(api, "settings");
 // Forced update / kill switch (T081). The overlay polls too; this window keeps its own view.
 const clientConfig = new ClientConfigWatcher({ fetchConfig: fetchClientConfig });
 mountGate(clientConfig);
+mountUpdatePopup();
 clientConfig.start();
 
 // ── Navigation ──
