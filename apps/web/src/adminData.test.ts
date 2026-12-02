@@ -13,6 +13,8 @@ describe("cost formatting", () => {
 
 const u = (email: string, over: Partial<AdminUser> = {}): AdminUser => ({
   email,
+  plan: "Free trial",
+  credits: 0,
   dictations: 0,
   aiRewrites: 0,
   speechChars: 0,

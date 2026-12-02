@@ -131,6 +131,8 @@ const app = buildApp({
     redis,
     config,
     region: env.REGION,
+    billingAvailable,
+    adminEmails: env.ADMIN_EMAILS.split(","),
     // OpenRouter speech-to-text needs no per-session provider token; the ticket still
     // carries the session (stream/ticket.ts).
     mintToken:
@@ -155,7 +157,14 @@ const app = buildApp({
     }),
     ...(razorpay ? { cancelSubscriptions: createSubscriptionCanceller(razorpay) } : {}),
   },
-  usage: { db: database.db, redis, planMap, billingAvailable },
+  usage: {
+    db: database.db,
+    redis,
+    planMap,
+    billingAvailable,
+    adminEmails: env.ADMIN_EMAILS.split(","),
+    creditPack: { prompts: env.CREDIT_PACK_PROMPTS, pricePaise: env.CREDIT_PACK_PAISE },
+  },
   admin: {
     adminEmails: env.ADMIN_EMAILS.split(","),
     report: createDbAdminReport(database.db),
@@ -180,6 +189,7 @@ const app = buildApp({
     planMap,
     webhookSecret: env.RAZORPAY_WEBHOOK_SECRET,
     totalCount: env.RAZORPAY_TOTAL_COUNT,
+    creditPack: { prompts: env.CREDIT_PACK_PROMPTS, pricePaise: env.CREDIT_PACK_PAISE },
   },
   corsOrigins: [
     ...DEFAULT_CORS_ORIGINS,

@@ -1,9 +1,9 @@
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import type { Redis } from "ioredis";
 import type { Db } from "../../lib/db/client";
-import { usageDaily } from "../../lib/db/schema";
+import { sessions, usageDaily } from "../../lib/db/schema";
 import { keys, TTL_SECONDS } from "../../lib/redis/keys";
-import type { UsedSeconds } from "./policy";
+import type { UsedPrompts, UsedSeconds } from "./policy";
 
 /**
  * Token bucket in one atomic Lua call: `capacity` requests, refilled evenly over 60 s.
@@ -131,4 +131,27 @@ export async function addUsedSeconds(
     .incrbyfloat(monthKey, seconds)
     .expire(monthKey, TTL_SECONDS.quotaMonth)
     .exec();
+}
+
+/**
+ * Dictations the plan paid for: this calendar month (UTC) and over the account's life. One
+ * counts once audio was streamed (metered) and it didn't fail, so a client that never calls
+ * `/end` still uses up its prompts.
+ */
+export async function getUsedPrompts(db: Db, userId: string, at: Date): Promise<UsedPrompts> {
+  const [row] = await db
+    .select({
+      month: sql<string>`count(*) filter (where ${sessions.startedAt} >= ${monthStart(at).toISOString()})`,
+      lifetime: sql<string>`count(*)`,
+    })
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.userId, userId),
+        eq(sessions.paidWith, "plan"),
+        sql`${sessions.meteredAt} IS NOT NULL`,
+        sql`${sessions.status} <> 'failed'`,
+      ),
+    );
+  return { month: Number(row?.month ?? 0), lifetime: Number(row?.lifetime ?? 0) };
 }

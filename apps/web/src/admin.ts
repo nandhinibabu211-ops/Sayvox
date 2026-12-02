@@ -89,6 +89,8 @@ function renderUsers(d: AdminUsage): void {
     const tr = document.createElement("tr");
     tr.append(
       cell(u.email),
+      cell(u.plan),
+      cell(fmt(u.credits), "num"),
       cell(fmt(u.dictations), "num"),
       cell(fmt(u.aiRewrites), "num"),
       cell(fmt(u.speechChars), "num"),
@@ -101,7 +103,7 @@ function renderUsers(d: AdminUsage): void {
     );
     return tr;
   });
-  if (!rows.length) rows.push(emptyRow(10, "No dictations in this period."));
+  if (!rows.length) rows.push(emptyRow(12, "No dictations in this period."));
   body.replaceChildren(...rows);
   for (const th of $<HTMLTableElement>("users").querySelectorAll<HTMLElement>("th")) {
     const on = th.dataset["key"] === sort.key;

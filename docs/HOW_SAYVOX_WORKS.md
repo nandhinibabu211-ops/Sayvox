@@ -57,9 +57,31 @@ speak (it cycles Dictation → Prompt → Email → English for that one dictati
 **In the browser (`/app`):** hold the button or the **Space bar**, speak, let go, then **Copy**.
 Pick the mode (including English) and your language at the top of the page.
 
+## Plans and pay as you go
+
+One **prompt** is one dictation (hold, speak, let go).
+
+| Plan | Price | Prompts | Fair-use audio |
+| --- | --- | --- | --- |
+| Free trial | ₹0 | 50, once per account | 10 min a day, 120 a month |
+| Basic | ₹500 / month | 500 a month | 60 min a day, 600 a month |
+| Unlimited | ₹999 / month | no limit | 180 min a day, 3,000 a month |
+| Pay as you go | ₹100 for 100 prompts (₹1 each) | used after the plan's prompts run out | up to 5 min per prompt |
+
+- Buy a plan or a top-up in the app: Settings → Usage & Plan. Payment happens on Razorpay's
+  page in your browser; the plan or credits appear when Razorpay confirms.
+- A credit is used when the dictation's audio is processed; a dictation that fails gives it back.
+- Prompt limits switch on only once payments are set up on the server (Razorpay keys, plan ids
+  and webhook). Until then everyone has just the fair-use minutes. Admin accounts
+  (`ADMIN_EMAILS`) never have a prompt limit.
+- Server settings: `RAZORPAY_PLAN_IDS` (`{"basic":"plan_…","unlimited":"plan_…"}`, plans made in
+  the Razorpay dashboard at ₹500 and ₹999 a month), `CREDIT_PACK_PROMPTS` (100) and
+  `CREDIT_PACK_PAISE` (10000). The Razorpay webhook needs the `subscription.*` and
+  `payment_link.paid`, `payment_link.expired`, `payment_link.cancelled` events.
+
 ## Admin page (`/admin`)
 
-For the Sayvox owner: per user, how many prompts (dictations), AI rewrites, characters spoken
+For the Sayvox owner: per user, their plan and pay-as-you-go credits left, how many prompts (dictations), AI rewrites, characters spoken
 and written, tokens, audio minutes and cost, for the last 1, 7, 30, 90 or 365 days, plus a
 daily table. Only the emails listed in the API's `ADMIN_EMAILS` setting (Terraform variable
 `admin_emails`, comma-separated) can open it; everyone else gets "This account isn't an admin".

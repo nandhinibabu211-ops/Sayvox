@@ -209,8 +209,18 @@ export const PlanOffer = z.object({
   currency: z.string().length(3),
   dailyCapMinutes: z.int(),
   monthlyMinutes: z.int(),
+  /** Prompts a month; null = no prompt limit. */
+  monthlyPrompts: z.int().nullable().optional(),
 });
 export type PlanOffer = z.infer<typeof PlanOffer>;
+
+/** Pay-as-you-go top-up: `prompts` dictations for `priceCents` (paise for INR). */
+export const CreditPack = z.object({
+  prompts: z.int().min(1),
+  priceCents: z.int().min(0),
+  currency: z.string().length(3),
+});
+export type CreditPack = z.infer<typeof CreditPack>;
 
 /** GET /v1/usage (Story 2.8 / T085): usage, limits, subscription and upgrade options. */
 export const UsageResponse = Usage.extend({
@@ -225,6 +235,15 @@ export const UsageResponse = Usage.extend({
   upgrades: z.array(PlanOffer),
   /** False until Razorpay keys and plan ids are configured on the server. */
   billingAvailable: z.boolean(),
+  /** Prompts the plan paid for in the current period ("trial": ever; "month": this month). */
+  promptsUsed: z.int().optional(),
+  /** null = no prompt limit (Unlimited, owners, or before payments are set up). */
+  promptLimit: z.int().nullable().optional(),
+  promptPeriod: z.enum(["trial", "month"]).nullable().optional(),
+  /** Pay-as-you-go prompts left. */
+  credits: z.int().optional(),
+  /** Top-up on offer; null when payments aren't available. */
+  creditPack: CreditPack.nullable().optional(),
 });
 export type UsageResponse = z.infer<typeof UsageResponse>;
 

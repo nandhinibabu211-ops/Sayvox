@@ -10,6 +10,8 @@ import {
 
 const row = (email: string, over: Partial<AdminUserRow> = {}): AdminUserRow => ({
   email,
+  plan: "Free trial",
+  credits: 0,
   dictations: 2,
   aiRewrites: 1,
   speechChars: 100,

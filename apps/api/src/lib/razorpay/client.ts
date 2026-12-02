@@ -50,8 +50,32 @@ export interface CreateSubscription {
   notes: Record<string, string>;
 }
 
+/** Payment Links API (razorpay.com/docs/api/payments/payment-links, checked 2026-12-02). */
+export interface CreatePaymentLink {
+  /** Paise. */
+  amount: number;
+  currency: string;
+  description: string;
+  /** Unique per link, ≤ 40 chars: our credit_purchases id. */
+  referenceId: string;
+  /** Unix seconds, ≥ 15 minutes ahead. */
+  expireBy: number;
+  notes: Record<string, string>;
+}
+
+export interface RazorpayPaymentLink {
+  id: string;
+  short_url?: string;
+  status: "created" | "partially_paid" | "expired" | "cancelled" | "paid";
+  amount?: number;
+  amount_paid?: number;
+  reference_id?: string | null;
+  notes?: Record<string, string> | unknown[] | null;
+}
+
 export interface RazorpayClient {
   createSubscription(input: CreateSubscription): Promise<RazorpaySubscription>;
+  createPaymentLink(input: CreatePaymentLink): Promise<RazorpayPaymentLink>;
   fetchSubscription(id: string): Promise<RazorpaySubscription>;
   /** `atCycleEnd` true: keep the plan until the period ends; false: cancel now. */
   cancelSubscription(id: string, atCycleEnd: boolean): Promise<RazorpaySubscription>;
@@ -67,7 +91,11 @@ export function createRazorpayClient(opts: {
   const base = opts.baseUrl ?? BASE;
   const auth = `Basic ${Buffer.from(`${opts.keyId}:${opts.keySecret}`).toString("base64")}`;
 
-  async function call(method: "GET" | "POST", path: string, body?: unknown) {
+  async function call<T = RazorpaySubscription>(
+    method: "GET" | "POST",
+    path: string,
+    body?: unknown,
+  ): Promise<T> {
     let res: Response;
     try {
       res = await fetchFn(`${base}${path}`, {
@@ -81,7 +109,7 @@ export function createRazorpayClient(opts: {
     }
     const json = (await res.json().catch(() => ({}))) as {
       error?: { code?: string };
-    } & RazorpaySubscription;
+    } & T;
     // Error descriptions can echo request data; keep only the code.
     if (!res.ok) throw new RazorpayError(res.status, json.error?.code);
     return json;
@@ -95,6 +123,17 @@ export function createRazorpayClient(opts: {
         quantity: 1,
         customer_notify: true,
         expire_by: i.expireBy,
+        notes: i.notes,
+      }),
+    createPaymentLink: (i) =>
+      call<RazorpayPaymentLink>("POST", "/payment_links", {
+        amount: i.amount,
+        currency: i.currency,
+        accept_partial: false,
+        description: i.description,
+        reference_id: i.referenceId,
+        expire_by: i.expireBy,
+        reminder_enable: false,
         notes: i.notes,
       }),
     fetchSubscription: (id) => call("GET", `/subscriptions/${encodeURIComponent(id)}`),

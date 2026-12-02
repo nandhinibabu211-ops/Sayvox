@@ -167,9 +167,14 @@ async function checkMicUpFront(): Promise<void> {
 async function refreshUsage(): Promise<void> {
   try {
     const u = await apiJson<UsageResponse>("/v1/usage");
+    const prompts =
+      typeof u.promptLimit === "number"
+        ? `${u.promptsUsed ?? 0} of ${u.promptLimit} prompts${u.promptPeriod === "trial" ? " (free trial)" : " this month"} · `
+        : "";
+    const credits = u.credits ? ` · ${u.credits} pay-as-you-go prompts left` : "";
     $<HTMLParagraphElement>("usage").textContent =
-      `${u.planName} plan · today ${u.todayMinutes} of ${u.dailyCapMinutes} min · ` +
-      `this month ${u.periodMinutes} of ${u.monthlyMinutes} min`;
+      `${u.planName} plan · ${prompts}today ${u.todayMinutes} of ${u.dailyCapMinutes} min · ` +
+      `this month ${u.periodMinutes} of ${u.monthlyMinutes} min${credits}`;
   } catch (err) {
     $<HTMLParagraphElement>("usage").textContent = apiErrorMessage(err);
   }

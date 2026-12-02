@@ -1,6 +1,15 @@
 import type { UsageResponse } from "@sayvox/shared";
 import { describe, expect, it } from "vitest";
-import { canCancel, meters, offerSummary, priceLabel, subscriptionLine } from "./usageModel";
+import {
+  canCancel,
+  creditsLine,
+  meters,
+  offerSummary,
+  packLabel,
+  perPromptLabel,
+  priceLabel,
+  subscriptionLine,
+} from "./usageModel";
 
 const base: UsageResponse = {
   planId: "free",
@@ -53,6 +62,39 @@ describe("prices and offers", () => {
 
   it("summarises limits", () => {
     expect(offerSummary(offer)).toBe("120 min a day, 900 min a month, all presets");
+    expect(offerSummary({ ...offer, monthlyPrompts: 500 })).toBe(
+      "500 prompts a month, all presets",
+    );
+    expect(offerSummary({ ...offer, monthlyPrompts: null })).toBe(
+      "Unlimited prompts (fair use: 120 min a day), all presets",
+    );
+  });
+
+  it("labels the pay-as-you-go pack", () => {
+    const pack = { prompts: 100, priceCents: 10_000, currency: "INR" };
+    expect(packLabel(pack)).toBe("Buy 100 prompts for ₹100");
+    expect(perPromptLabel(pack)).toBe("₹1 a prompt, no expiry");
+  });
+});
+
+describe("prompts and credits", () => {
+  it("shows the trial or monthly prompt meter first", () => {
+    const [trial] = meters(
+      { ...base, promptsUsed: 40, promptLimit: 50, promptPeriod: "trial" },
+      TZ,
+    );
+    expect(trial).toMatchObject({ label: "Free trial", text: "40 of 50 prompts", level: "warn" });
+    const [month] = meters(
+      { ...base, promptsUsed: 10, promptLimit: 500, promptPeriod: "month" },
+      TZ,
+    );
+    expect(month).toMatchObject({ label: "Prompts this month", text: "10 of 500 prompts" });
+    expect(meters({ ...base, promptLimit: null, promptPeriod: null }, TZ)).toHaveLength(2);
+  });
+
+  it("mentions credits only when there are some", () => {
+    expect(creditsLine({ ...base, credits: 0 })).toBeNull();
+    expect(creditsLine({ ...base, credits: 1 })).toMatch(/1 prompt left/);
   });
 });
 
