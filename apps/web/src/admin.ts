@@ -9,7 +9,7 @@ import {
 import { apiErrorMessage, ApiFailure } from "./appMessages";
 import { authErrorMessage } from "./authMessages";
 import { webConfig } from "./config";
-import { sortUsers, type AdminUsage, type SortKey } from "./adminData";
+import { formatInr, formatUsd, sortUsers, type AdminUsage, type SortKey } from "./adminData";
 
 /**
  * Admin page (admin.html): usage per user from GET /v1/admin/usage. The API decides who is
@@ -44,7 +44,6 @@ const show = (text: string, isError = false) => {
   status.classList.toggle("error", isError);
 };
 const fmt = (n: number) => n.toLocaleString("en-IN");
-const money = (n: number) => `$${n.toFixed(n < 1 ? 4 : 2)}`;
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
@@ -65,7 +64,8 @@ function renderTotals(d: AdminUsage): void {
     ["Characters written", fmt(t.resultChars)],
     ["Tokens", fmt(t.inputTokens + t.outputTokens)],
     ["Audio minutes", fmt(t.audioMinutes)],
-    ["Cost (US$)", money(t.costUsd)],
+    ["Cost (US$)", formatUsd(t.costUsd)],
+    ["Cost (₹)", formatInr(t.costUsd, d.inrPerUsd)],
   ];
   $<HTMLDivElement>("totals").replaceChildren(
     ...tiles.map(([name, value]) => {
@@ -95,12 +95,13 @@ function renderUsers(d: AdminUsage): void {
       cell(fmt(u.resultChars), "num"),
       cell(fmt(u.inputTokens + u.outputTokens), "num"),
       cell(fmt(u.audioMinutes), "num"),
-      cell(money(u.costUsd), "num"),
+      cell(formatUsd(u.costUsd), "num"),
+      cell(formatInr(u.costUsd, d.inrPerUsd), "num"),
       cell(when(u.lastActive)),
     );
     return tr;
   });
-  if (!rows.length) rows.push(emptyRow(9, "No dictations in this period."));
+  if (!rows.length) rows.push(emptyRow(10, "No dictations in this period."));
   body.replaceChildren(...rows);
   for (const th of $<HTMLTableElement>("users").querySelectorAll<HTMLElement>("th")) {
     const on = th.dataset["key"] === sort.key;
@@ -152,6 +153,10 @@ async function load(): Promise<void> {
     renderUsers(data);
     renderDaily(data);
     $<HTMLSpanElement>("updated").textContent = `Updated ${when(new Date().toISOString())}`;
+    $<HTMLSpanElement>("rate").textContent =
+      data.inrPerUsd === null
+        ? "Rupee rate unavailable right now; costs in ₹ show as —."
+        : `₹ at 1 US$ = ₹${data.inrPerUsd} (European Central Bank rate, ${data.rateDate}).`;
     show("");
   } catch (err) {
     if (err instanceof ApiFailure && err.status === 403) {

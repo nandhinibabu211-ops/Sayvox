@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildApp } from "../../src/app";
 import { createLogger } from "../../src/lib/logger";
-import type { AdminReport, AdminUserRow } from "../../src/modules/admin/routes";
+import {
+  createUsdInrRate,
+  type AdminDeps,
+  type AdminReport,
+  type AdminUserRow,
+} from "../../src/modules/admin/routes";
 
 const row = (email: string, over: Partial<AdminUserRow> = {}): AdminUserRow => ({
   email,
@@ -17,7 +22,11 @@ const row = (email: string, over: Partial<AdminUserRow> = {}): AdminUserRow => (
   ...over,
 });
 
-function makeApp(report: AdminReport, adminEmails = ["Owner@Example.com"]) {
+function makeApp(
+  report: AdminReport,
+  adminEmails = ["Owner@Example.com"],
+  usdInr?: AdminDeps["usdInr"],
+) {
   return buildApp({
     logger: createLogger({ level: "silent" }),
     auth: {
@@ -30,7 +39,12 @@ function makeApp(report: AdminReport, adminEmails = ["Owner@Example.com"]) {
         status: "active",
       }),
     },
-    admin: { adminEmails, report, now: () => new Date("2026-12-02T00:00:00Z") },
+    admin: {
+      adminEmails,
+      report,
+      now: () => new Date("2026-12-02T00:00:00Z"),
+      ...(usdInr ? { usdInr } : {}),
+    },
   });
 }
 
@@ -93,5 +107,52 @@ describe("GET /v1/admin/usage", () => {
   it("rejects a range outside 1 to 365 days", async () => {
     expect((await get(makeApp(report), "owner", "?days=0")).statusCode).toBe(400);
     expect((await get(makeApp(report), "owner", "?days=999")).statusCode).toBe(400);
+  });
+
+  it("adds the rupee rate when there is one, and null when there isn't", async () => {
+    const withRate = makeApp(report, undefined, async () => ({
+      inrPerUsd: 92.5,
+      date: "2026-12-01",
+    }));
+    expect((await get(withRate, "owner")).json()).toMatchObject({
+      inrPerUsd: 92.5,
+      rateDate: "2026-12-01",
+    });
+    const failing = makeApp(report, undefined, async () => {
+      throw new Error("down");
+    });
+    const res = await get(failing, "owner");
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ inrPerUsd: null, rateDate: null });
+  });
+});
+
+describe("createUsdInrRate", () => {
+  const ok = (inr: number) =>
+    new Response(JSON.stringify({ base: "USD", date: "2026-12-01", rates: { INR: inr } }));
+
+  it("caches for 6 hours and keeps the last good rate when the source fails", async () => {
+    let t = 0;
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(ok(92.5))
+      .mockResolvedValueOnce(new Response("no", { status: 500 }))
+      .mockResolvedValueOnce(ok(93));
+    const rate = createUsdInrRate(fetchImpl, () => t);
+    expect(await rate()).toMatchObject({ inrPerUsd: 92.5, date: "2026-12-01" });
+    t = 3_600_000;
+    expect(await rate()).toMatchObject({ inrPerUsd: 92.5 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    t = 7 * 3_600_000;
+    expect(await rate()).toMatchObject({ inrPerUsd: 92.5 });
+    t = 14 * 3_600_000;
+    expect(await rate()).toMatchObject({ inrPerUsd: 93 });
+  });
+
+  it("returns null before the first success, and ignores a bad body", async () => {
+    const rate = createUsdInrRate(
+      vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ rates: {} }))),
+    );
+    expect(await rate()).toBeNull();
   });
 });
