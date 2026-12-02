@@ -15,6 +15,14 @@ import { sortUsers, type AdminUsage, type SortKey } from "./adminData";
  * Admin page (admin.html): usage per user from GET /v1/admin/usage. The API decides who is
  * an admin (ADMIN_EMAILS); this page only shows what it returns. Sign-in lives in memory.
  */
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+// Wired before sign-in setup, so it works even if that fails.
+const showPassword = $<HTMLInputElement>("show-password");
+showPassword.addEventListener("change", () => {
+  $<HTMLInputElement>("password").type = showPassword.checked ? "text" : "password";
+});
+
 const config = webConfig();
 const auth = initializeAuth(
   initializeApp({
@@ -25,7 +33,6 @@ const auth = initializeAuth(
   { persistence: inMemoryPersistence },
 );
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = $<HTMLParagraphElement>("status");
 const daysSelect = $<HTMLSelectElement>("days");
 let user: User | null = null;
@@ -176,6 +183,8 @@ $<HTMLFormElement>("signin-form").addEventListener("submit", (e) => {
     .then((cred) => {
       user = cred.user;
       $<HTMLInputElement>("password").value = "";
+      $<HTMLInputElement>("password").type = "password";
+      showPassword.checked = false;
       showAdmin(true);
       void load();
     })

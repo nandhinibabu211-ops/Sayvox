@@ -16,3 +16,5 @@ provider_keys = ["OPENROUTER_API_KEY"]
 alloydb_psc_attachment = "projects/aeca1de70a693c723p-tp/regions/us-west1/serviceAttachments/alloydb-8402accf-5d0-aeca1de70a693c72-sa"
 # Who can open /admin (owner, 2026-12-02). Comma-separated.
 admin_emails = "nandhinibabu211@gmail.com"
+# The web service's other URL (deploy.yml points the web app at the API's hash URL).
+extra_cors_origins = "https://sayvox-staging-web-gyzp5icxkq-uw.a.run.app"

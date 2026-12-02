@@ -16,7 +16,11 @@ locals {
     ADMIN_EMAILS                = var.admin_emails
     # The web app (web.tf) calls the API from the browser; the desktop webview origins are
     # built in (apps/api/src/plugins/cors.ts).
-    CORS_ORIGINS = "https://${local.name}-web-${data.google_project.this.number}.${var.region}.run.app"
+    # Cloud Run gives each service two URLs; extra_cors_origins lists the other one.
+    CORS_ORIGINS = join(",", compact(concat(
+      ["https://${local.name}-web-${data.google_project.this.number}.${var.region}.run.app"],
+      split(",", var.extra_cors_origins),
+    )))
   }
   # `cfg` is the runtime-config CLI (kill switch, rollout, min version) run inside the VPC,
   # because Memorystore has no public address. Run it with

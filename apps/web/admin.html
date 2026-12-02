@@ -20,18 +20,12 @@
 
       <section id="signin-view" class="card">
         <h1>Admin sign-in</h1>
-        <p class="hint">Only admin accounts can see this page.</p>
         <form id="signin-form">
-          <label>Email <input id="email" type="email" autocomplete="email" required /></label>
+          <label>Gmail ID <input id="email" type="email" autocomplete="email" required /></label>
           <label
-            >Password
-            <input
-              id="password"
-              type="password"
-              autocomplete="current-password"
-              minlength="8"
-              required
+            >Password <input id="password" type="password" autocomplete="current-password" required
           /></label>
+          <label class="check"><input id="show-password" type="checkbox" /> Show password</label>
           <button type="submit" class="primary">Sign in</button>
         </form>
       </section>
