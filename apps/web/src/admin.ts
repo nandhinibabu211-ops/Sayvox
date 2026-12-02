@@ -9,7 +9,14 @@ import {
 import { apiErrorMessage, ApiFailure } from "./appMessages";
 import { authErrorMessage } from "./authMessages";
 import { webConfig } from "./config";
-import { formatInr, formatUsd, sortUsers, type AdminUsage, type SortKey } from "./adminData";
+import {
+  costPerPrompt,
+  formatInr,
+  formatUsd,
+  sortUsers,
+  type AdminUsage,
+  type SortKey,
+} from "./adminData";
 
 /**
  * Admin page (admin.html): usage per user from GET /v1/admin/usage. The API decides who is
@@ -66,6 +73,8 @@ function renderTotals(d: AdminUsage): void {
     ["Audio minutes", fmt(t.audioMinutes)],
     ["Cost (US$)", formatUsd(t.costUsd)],
     ["Cost (₹)", formatInr(t.costUsd, d.inrPerUsd)],
+    ["Cost per prompt (US$)", formatUsd(costPerPrompt(t.costUsd, t.dictations))],
+    ["Cost per prompt (₹)", formatInr(costPerPrompt(t.costUsd, t.dictations), d.inrPerUsd)],
   ];
   $<HTMLDivElement>("totals").replaceChildren(
     ...tiles.map(([name, value]) => {
@@ -99,11 +108,13 @@ function renderUsers(d: AdminUsage): void {
       cell(fmt(u.audioMinutes), "num"),
       cell(formatUsd(u.costUsd), "num"),
       cell(formatInr(u.costUsd, d.inrPerUsd), "num"),
+      cell(formatUsd(costPerPrompt(u.costUsd, u.dictations)), "num"),
+      cell(formatInr(costPerPrompt(u.costUsd, u.dictations), d.inrPerUsd), "num"),
       cell(when(u.lastActive)),
     );
     return tr;
   });
-  if (!rows.length) rows.push(emptyRow(12, "No dictations in this period."));
+  if (!rows.length) rows.push(emptyRow(14, "No dictations in this period."));
   body.replaceChildren(...rows);
   for (const th of $<HTMLTableElement>("users").querySelectorAll<HTMLElement>("th")) {
     const on = th.dataset["key"] === sort.key;
