@@ -35,7 +35,7 @@ describe("migrations + seed", () => {
   it("seed is idempotent", async () => {
     await seedPlans(pg.handle.db);
     const rows = await pg.handle.db.select().from(plans);
-    expect(rows.map((r) => r.id).sort()).toEqual(["free", "pro"]);
+    expect(rows.map((r) => r.id).sort()).toEqual(["basic", "free", "pro", "unlimited"]);
   });
 });
 
