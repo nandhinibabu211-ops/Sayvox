@@ -26,13 +26,16 @@ export type OverlayState =
     };
 
 /**
- * What the window should do for a state. After release the work goes on in the background:
- * only messages the user must see bring the notch back.
+ * What the window should do for a state. After release the notch stays up with
+ * "Processing…" until the text is in, then goes away; messages the user must see stay too.
  */
 export function drawnFor(kind: OverlayState["kind"]): "hidden" | "listening" | "message" {
   switch (kind) {
     case "listening":
       return "listening";
+    case "transcribing":
+    case "rewriting":
+    case "inserting":
     case "review":
     case "blocked":
     case "error":
