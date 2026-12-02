@@ -7,7 +7,7 @@ import {
   POLL_MS,
   trayText,
 } from "./clientConfig";
-import { AUTO_INSTALL_IDLE_MS, UpdateController, type CheckResult } from "./updater";
+import { PROMPT_IDLE_MS, SNOOZE_MS, UpdateController, type CheckResult } from "./updater";
 
 const CFG: ClientConfig = {
   minClientVersion: "0.1.0",
@@ -129,11 +129,11 @@ describe("UpdateController (T082)", () => {
     await c.onConfig({ ...CFG, inRollout: false, updateRequired: true });
     expect(calls).toEqual(["check", "download"]);
     expect(states).toEqual(["downloading", "ready"]);
-    expect(await c.maybeInstall()).toBe(false);
+    expect(c.promptFor()).toBeNull();
   });
 
-  it("downloads in the background and installs only after 10 idle minutes", async () => {
-    let idle = 60_000;
+  it("downloads in the background, then asks once when idle; installs only on the click", async () => {
+    let idle = 5_000;
     const calls: string[] = [];
     const c = new UpdateController({
       check: async () => ({ status: "available", version: "0.2.0" }),
@@ -143,10 +143,23 @@ describe("UpdateController (T082)", () => {
     });
     await c.onConfig(CFG);
     expect(c.current).toEqual({ kind: "ready", version: "0.2.0" });
-    expect(await c.maybeInstall()).toBe(false);
-    idle = AUTO_INSTALL_IDLE_MS;
-    expect(await c.maybeInstall()).toBe(true);
+    expect(c.readyVersion).toBe("0.2.0");
+    expect(c.promptFor(0)).toBeNull(); // a dictation just ended
+    idle = PROMPT_IDLE_MS;
+    expect(c.promptFor(0)).toBe("0.2.0");
+    expect(c.promptFor(0)).toBeNull(); // asked once
+    expect(calls).toEqual(["download"]);
+    await c.install();
     expect(calls).toEqual(["download", "install"]);
+  });
+
+  it("asks again after Later, once the snooze is over", async () => {
+    const { c } = controller({ status: "available", version: "0.2.0" });
+    await c.onConfig(CFG);
+    expect(c.promptFor(0)).toBe("0.2.0");
+    c.snooze(1_000);
+    expect(c.promptFor(1_000 + SNOOZE_MS - 1)).toBeNull();
+    expect(c.promptFor(1_000 + SNOOZE_MS)).toBe("0.2.0");
   });
 
   it("doesn't re-download a version that's already ready", async () => {

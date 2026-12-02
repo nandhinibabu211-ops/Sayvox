@@ -316,6 +316,10 @@ async function warm(): Promise<void> {
 }
 void warm();
 clientConfig.start();
-startUpdates(clientConfig, () => (lastActivity ? Date.now() - lastActivity : Infinity));
+startUpdates(
+  clientConfig,
+  () => (lastActivity ? Date.now() - lastActivity : Infinity),
+  showMainWindow,
+);
 window.addEventListener("online", () => void warm());
 setInterval(() => void warm(), 5 * 60_000);

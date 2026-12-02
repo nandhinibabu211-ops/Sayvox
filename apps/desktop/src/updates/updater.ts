@@ -7,9 +7,10 @@ import type { ClientConfig } from "@sayvox/shared";
  * - Check only if this install is in the staged rollout (`inRollout`), or the version is
  *   below the minimum (`updateRequired`, everyone must update).
  * - Download in the background as soon as an update is found.
- * - Install by itself only when Sayvox has been idle for a while: installing quits the
- *   app, and that must never cut off a dictation. A forced update waits for the user's
- *   click in the "Update required" window instead.
+ * - Then ask (owner, 2026-12-02): an "Update available" popup in the Sayvox window, never
+ *   while a dictation is running. Installing quits and restarts Sayvox, so it happens only
+ *   when the user clicks Update; "Later" asks again after a few hours. A forced update
+ *   uses the blocking "Update required" panel instead.
  */
 
 export type CheckResult =
@@ -31,12 +32,17 @@ export interface UpdaterDeps {
   onState?: (s: UpdateState) => void;
 }
 
-export const AUTO_INSTALL_IDLE_MS = 10 * 60_000;
+/** Don't pop up right after a dictation: wait until Sayvox has been quiet this long. */
+export const PROMPT_IDLE_MS = 30_000;
+/** "Later" asks again after this long (or at the next start). */
+export const SNOOZE_MS = 4 * 3600_000;
 
 export class UpdateController {
   private state: UpdateState = { kind: "idle" };
   private running = false;
   private forced = false;
+  private promptedVersion: string | null = null;
+  private snoozedUntil = 0;
 
   constructor(private readonly deps: UpdaterDeps) {}
 
@@ -70,11 +76,32 @@ export class UpdateController {
     }
   }
 
-  /** Call periodically (every minute): installs a ready, non-forced update when idle. */
-  async maybeInstall(): Promise<boolean> {
-    if (this.state.kind !== "ready" || this.forced) return false;
-    if (this.deps.idleMs() < AUTO_INSTALL_IDLE_MS) return false;
-    await this.deps.install().catch(() => this.set({ kind: "failed" }));
-    return true;
+  /**
+   * Call often (every few seconds): the version to ask about now, or null. Asks once per
+   * version, only when ready, not forced, not snoozed and Sayvox is idle.
+   */
+  promptFor(nowMs: number = Date.now()): string | null {
+    if (this.state.kind !== "ready" || this.forced) return null;
+    if (this.state.version === this.promptedVersion) return null;
+    if (nowMs < this.snoozedUntil) return null;
+    if (this.deps.idleMs() < PROMPT_IDLE_MS) return null;
+    this.promptedVersion = this.state.version;
+    return this.state.version;
+  }
+
+  /** The ready version, for a window that asks what's pending (e.g. after it reloads). */
+  get readyVersion(): string | null {
+    return this.state.kind === "ready" ? this.state.version : null;
+  }
+
+  /** "Later": ask again after SNOOZE_MS. */
+  snooze(nowMs: number = Date.now()): void {
+    this.snoozedUntil = nowMs + SNOOZE_MS;
+    this.promptedVersion = null;
+  }
+
+  /** The user clicked Update: install (quits and restarts Sayvox on success). */
+  async install(): Promise<void> {
+    await this.deps.install();
   }
 }
