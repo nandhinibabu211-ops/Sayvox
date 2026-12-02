@@ -55,10 +55,10 @@ let lastText = "";
 const LABELS: Record<OverlayState["kind"], string> = {
   hidden: "",
   listening: "Listening",
-  transcribing: "Transcribing",
-  rewriting: "Writing",
+  transcribing: "Processing…",
+  rewriting: "Processing…",
   review: "Review",
-  inserting: "Inserting",
+  inserting: "Inserting…",
   inserted: "Inserted",
   blocked: "Can't paste here",
   error: "Error",
