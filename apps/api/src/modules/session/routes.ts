@@ -4,7 +4,7 @@ import type { FastifyInstance } from "fastify";
 import type { Redis } from "ioredis";
 import { z } from "zod";
 import type { Db } from "../../lib/db/client";
-import { dictionaryTerms, plans, sessions, settings, usageDaily } from "../../lib/db/schema";
+import { dictionaryTerms, plans, sessions, settings, usageDaily, users } from "../../lib/db/schema";
 import { type MintScribeToken, ProviderError } from "../../lib/elevenlabs/token";
 import {
   releaseToInsertDuration,
@@ -15,8 +15,8 @@ import {
 import { ApiError } from "../../plugins/errors";
 import { requireUser } from "../auth/plugin";
 import type { ConfigService } from "../config/service";
-import { capKeyterms, decideQuota, type PlanLimits } from "../limits/policy";
-import { getUsedSeconds, takeRateToken } from "../limits/store";
+import { capKeyterms, decideAccess, type PlanLimits, type PlanPrompts } from "../limits/policy";
+import { getUsedPrompts, getUsedSeconds, takeRateToken } from "../limits/store";
 import { issueTicket } from "../stream/ticket";
 
 export interface SessionDeps {
@@ -26,8 +26,19 @@ export interface SessionDeps {
   mintToken: MintScribeToken;
   region: string;
   rateLimitPerMinute?: number;
+  /** Prompt limits and the free trial apply only once payments work (Razorpay set up). */
+  billingAvailable?: boolean;
+  /** Owner accounts (ADMIN_EMAILS) aren't limited by prompts. */
+  adminEmails?: readonly string[];
   now?: () => Date;
 }
+
+const QUOTA_MESSAGES = {
+  trial_used: "Your 50 free prompts are used. Pick a plan or top up in Settings → Usage & Plan.",
+  month_prompts: "This month's prompts are used. Top up or upgrade in Settings → Usage & Plan.",
+  day: "Daily limit reached",
+  month: "Monthly limit reached",
+} as const;
 
 const STATUS_FOR: Record<
   SessionEndRequest["insertResult"],
@@ -43,15 +54,20 @@ const IdParams = z.object({ id: z.uuid() });
 
 export function registerSessionRoutes(app: FastifyInstance, deps: SessionDeps): void {
   const now = deps.now ?? (() => new Date());
-  const planCache = new Map<string, { limits: PlanLimits; at: number }>();
+  const planCache = new Map<string, { limits: PlanLimits & PlanPrompts; at: number }>();
+  const owners = new Set(
+    (deps.adminEmails ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean),
+  );
 
-  async function planLimits(planId: string): Promise<PlanLimits> {
+  async function planLimits(planId: string): Promise<PlanLimits & PlanPrompts> {
     const hit = planCache.get(planId);
     if (hit && Date.now() - hit.at < 60_000) return hit.limits;
     const [row] = await deps.db
       .select({
         dailyCapMinutes: plans.dailyCapMinutes,
         monthlyAudioMinutes: plans.monthlyAudioMinutes,
+        monthlyPrompts: plans.monthlyPrompts,
+        trialPrompts: plans.trialPrompts,
       })
       .from(plans)
       .where(eq(plans.id, planId));
@@ -87,9 +103,22 @@ export function registerSessionRoutes(app: FastifyInstance, deps: SessionDeps): 
       });
     }
 
-    const [limits, used, prefs, terms] = await Promise.all([
+    const billingAvailable = deps.billingAvailable ?? false;
+    const isOwner = owners.has(user.email.toLowerCase());
+    const countPrompts = billingAvailable && !isOwner;
+    const [limits, used, usedPrompts, credits, prefs, terms] = await Promise.all([
       planLimits(user.planId),
       getUsedSeconds(deps.redis, deps.db, user.id, at),
+      countPrompts
+        ? getUsedPrompts(deps.db, user.id, at)
+        : Promise.resolve({ month: 0, lifetime: 0 }),
+      countPrompts
+        ? deps.db
+            .select({ credits: users.promptCredits })
+            .from(users)
+            .where(eq(users.id, user.id))
+            .then((r) => r[0]?.credits ?? 0)
+        : Promise.resolve(0),
       deps.db
         .select({ languageHint: settings.languageHint })
         .from(settings)
@@ -102,12 +131,20 @@ export function registerSessionRoutes(app: FastifyInstance, deps: SessionDeps): 
         .limit(200),
     ]);
 
-    const quota = decideQuota(limits, used, at);
+    const quota = decideAccess({
+      plan: limits,
+      usedSeconds: used,
+      usedPrompts,
+      credits,
+      at,
+      billingAvailable,
+      isOwner,
+    });
     if (!quota.ok) {
       throw new ApiError(
         "QUOTA_EXCEEDED",
-        quota.scope === "day" ? "Daily limit reached" : "Monthly limit reached",
-        { resetAt: quota.resetAt },
+        QUOTA_MESSAGES[quota.reason],
+        quota.resetAt ? { resetAt: quota.resetAt } : {},
       );
     }
     const keyterms = capKeyterms(terms.map((t) => t.term));
@@ -124,6 +161,7 @@ export function registerSessionRoutes(app: FastifyInstance, deps: SessionDeps): 
             startedAt: at,
             keytermsUsed: keyterms.length > 0,
             maxSessionSeconds: quota.maxSessionSeconds,
+            paidWith: quota.paidWith,
             region: deps.region,
             clientVersion: typeof clientVersion === "string" ? clientVersion.slice(0, 32) : null,
           })
@@ -178,6 +216,9 @@ export function registerSessionRoutes(app: FastifyInstance, deps: SessionDeps): 
         .select({
           userId: sessions.userId,
           status: sessions.status,
+          paidWith: sessions.paidWith,
+          meteredAt: sessions.meteredAt,
+          audioSeconds: sessions.audioSeconds,
         })
         .from(sessions)
         .where(eq(sessions.id, id))
@@ -197,6 +238,20 @@ export function registerSessionRoutes(app: FastifyInstance, deps: SessionDeps): 
           ...(body.clientVersion ? { clientVersion: body.clientVersion } : {}),
         })
         .where(and(eq(sessions.id, id), eq(sessions.status, "started")));
+
+      // A failed dictation paid with a credit gets the credit back (it was spent when the
+      // audio was charged).
+      if (
+        STATUS_FOR[body.insertResult] === "failed" &&
+        row.paidWith === "credit" &&
+        row.meteredAt &&
+        Number(row.audioSeconds ?? 0) > 0
+      ) {
+        await tx
+          .update(users)
+          .set({ promptCredits: sql`${users.promptCredits} + 1` })
+          .where(eq(users.id, user.id));
+      }
 
       // Audio seconds and STT cost are charged by the /v1/stream proxy from what it actually
       // forwarded (audit SEC-03), never from the client's `audioSeconds`. Only count the

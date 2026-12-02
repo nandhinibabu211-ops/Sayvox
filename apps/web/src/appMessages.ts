@@ -19,8 +19,11 @@ export function apiErrorMessage(err: unknown): string {
   switch (err.code) {
     case "PROVIDER_UNAVAILABLE":
       return "Speech recognition isn't connected on this server yet. Please try again later.";
-    case "QUOTA_EXCEEDED":
-      return `${(err.serverMessage ?? "Limit reached").replace(/\.$/, "")}. It resets automatically.`;
+    case "QUOTA_EXCEEDED": {
+      const m = (err.serverMessage ?? "Limit reached").replace(/\.$/, "");
+      // Daily / monthly caps reset on their own; prompt limits are solved by a plan or top-up.
+      return /limit reached$/i.test(m) ? `${m}. It resets automatically.` : `${m}.`;
+    }
     case "RATE_LIMITED":
       return "Too many dictations in a row. Wait a few seconds and try again.";
     case "KILL_SWITCH":

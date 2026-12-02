@@ -36,6 +36,77 @@ export function decideQuota(plan: PlanLimits, used: UsedSeconds, at: Date): Quot
   };
 }
 
+/** Prompt (dictation) limits of a plan. Both null = no prompt limit. */
+export interface PlanPrompts {
+  monthlyPrompts: number | null;
+  trialPrompts: number | null;
+}
+
+/** Dictations already paid by the plan: this calendar month, and over the account's life. */
+export interface UsedPrompts {
+  month: number;
+  lifetime: number;
+}
+
+export type PaidWith = "plan" | "credit" | "owner";
+
+export type AccessDecision =
+  | { ok: true; paidWith: PaidWith; maxSessionSeconds: number }
+  | {
+      ok: false;
+      reason: "trial_used" | "month_prompts" | "day" | "month";
+      resetAt: Date | null;
+    };
+
+/** Prompts the plan still allows (Infinity without a prompt limit). */
+export function promptsLeft(plan: PlanPrompts, used: UsedPrompts): number {
+  if (plan.trialPrompts !== null) return plan.trialPrompts - used.lifetime;
+  if (plan.monthlyPrompts !== null) return plan.monthlyPrompts - used.month;
+  return Infinity;
+}
+
+/**
+ * Who pays for the next dictation (owner decision, 2026-12-02):
+ * - `owner`: admin accounts and, while payments aren't set up, everyone — only the audio
+ *   fair-use caps apply, so nobody is locked out before they can pay.
+ * - `plan`: the plan has prompts and audio left.
+ * - `credit`: the plan ran out (prompts or audio) and the user has pay-as-you-go credits;
+ *   one dictation of up to MAX_SESSION_SECONDS costs one credit.
+ */
+export function decideAccess(input: {
+  plan: PlanLimits & PlanPrompts;
+  usedSeconds: UsedSeconds;
+  usedPrompts: UsedPrompts;
+  credits: number;
+  at: Date;
+  /** False until Razorpay is configured: prompt limits aren't enforced yet. */
+  billingAvailable: boolean;
+  isOwner: boolean;
+}): AccessDecision {
+  const quota = decideQuota(input.plan, input.usedSeconds, input.at);
+  if (input.isOwner || !input.billingAvailable) {
+    return quota.ok
+      ? { ok: true, paidWith: "owner", maxSessionSeconds: quota.maxSessionSeconds }
+      : { ok: false, reason: quota.scope, resetAt: quota.resetAt };
+  }
+  const left = promptsLeft(input.plan, input.usedPrompts);
+  if (left >= 1 && quota.ok) {
+    return { ok: true, paidWith: "plan", maxSessionSeconds: quota.maxSessionSeconds };
+  }
+  if (input.credits >= 1) {
+    return { ok: true, paidWith: "credit", maxSessionSeconds: MAX_SESSION_SECONDS };
+  }
+  if (left < 1) {
+    return input.plan.trialPrompts !== null
+      ? { ok: false, reason: "trial_used", resetAt: null }
+      : { ok: false, reason: "month_prompts", resetAt: nextUtcMonth(input.at) };
+  }
+  // Prompts left but audio fair-use reached (quota is not ok here).
+  return quota.ok
+    ? { ok: true, paidWith: "plan", maxSessionSeconds: quota.maxSessionSeconds }
+    : { ok: false, reason: quota.scope, resetAt: quota.resetAt };
+}
+
 /** Scribe realtime caps keyterms at 100 terms and 1 000 characters in total (research R1). */
 export const KEYTERM_MAX_COUNT = 100;
 export const KEYTERM_MAX_CHARS = 1_000;

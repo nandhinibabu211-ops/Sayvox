@@ -73,6 +73,8 @@ describe("admin usage report (Postgres)", () => {
     expect(rows.map((r) => r.email)).toEqual(["a@x.com", "b@x.com"]);
     expect(rows[0]).toEqual({
       email: "a@x.com",
+      plan: "Free trial",
+      credits: 0,
       dictations: 2,
       aiRewrites: 1,
       speechChars: 140,

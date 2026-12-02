@@ -1,7 +1,16 @@
 import type { CheckoutResponse, UsageResponse } from "@sayvox/shared";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { errorMessage, h, type SettingsContext } from "./dom";
-import { canCancel, meters, offerSummary, priceLabel, subscriptionLine } from "./usageModel";
+import {
+  canCancel,
+  creditsLine,
+  meters,
+  offerSummary,
+  packLabel,
+  perPromptLabel,
+  priceLabel,
+  subscriptionLine,
+} from "./usageModel";
 
 /**
  * Settings → Usage & Plan (Story 2.8 / T085, upgrade via Razorpay T089). Payment happens on
@@ -26,17 +35,23 @@ export function mountUsage(
     polling = undefined;
   };
 
-  async function upgrade(planId: string, button: HTMLButtonElement): Promise<void> {
+  /** Open Razorpay's page, then poll until the webhook has changed what `done` checks. */
+  async function pay(
+    path: string,
+    body: object,
+    button: HTMLButtonElement,
+    done: (before: UsageResponse | null, now: UsageResponse) => string | null,
+  ): Promise<void> {
     button.disabled = true;
     ctx.status("Opening secure checkout in your browser…");
     try {
-      const { url } = await ctx.api.json<CheckoutResponse>("/v1/billing/checkout", {
+      const before = await load().catch(() => null);
+      const { url } = await ctx.api.json<CheckoutResponse>(path, {
         method: "POST",
-        body: JSON.stringify({ planId }),
+        body: JSON.stringify(body),
       });
       await openUrl(url);
       ctx.status("Finish the payment in your browser. This page updates when it's done.");
-      const startPlan = (await load().catch(() => null))?.planId;
       const until = Date.now() + POLL_FOR_MS;
       stopPolling();
       polling = setInterval(() => {
@@ -44,9 +59,10 @@ export function mountUsage(
         void load()
           .then((u) => {
             render(u);
-            if (u.planId !== startPlan) {
+            const message = done(before, u);
+            if (message) {
               stopPolling();
-              ctx.status(`You're on ${u.planName} now. Thank you!`);
+              ctx.status(message);
             }
           })
           .catch(() => {});
@@ -57,6 +73,18 @@ export function mountUsage(
       button.disabled = false;
     }
   }
+
+  const upgrade = (planId: string, button: HTMLButtonElement) =>
+    pay("/v1/billing/checkout", { planId }, button, (before, u) =>
+      u.planId !== before?.planId ? `You're on ${u.planName} now. Thank you!` : null,
+    );
+
+  const topUp = (button: HTMLButtonElement) =>
+    pay("/v1/billing/credits", {}, button, (before, u) =>
+      (u.credits ?? 0) > (before?.credits ?? 0)
+        ? `Added. You have ${u.credits} pay-as-you-go prompts.`
+        : null,
+    );
 
   async function cancel(u: UsageResponse, button: HTMLButtonElement): Promise<void> {
     const end = u.subscription?.currentPeriodEnd
@@ -83,6 +111,7 @@ export function mountUsage(
     const parts: (Node | null)[] = [
       h("p", {}, "Plan: ", h("strong", {}, u.planName)),
       sub ? h("p", { class: "hint" }, sub) : null,
+      creditsLine(u) ? h("p", {}, creditsLine(u)) : null,
       ...meters(u).map((m) =>
         h(
           "div",
@@ -105,6 +134,26 @@ export function mountUsage(
           h("span", { class: "hint" }, "Paid securely through Razorpay. Cancel any time."),
         );
       }),
+      u.creditPack
+        ? (() => {
+            const pack = u.creditPack;
+            const button = h("button", { type: "button" }, packLabel(pack));
+            button.addEventListener("click", () => void topUp(button));
+            return h(
+              "div",
+              { class: "card offer" },
+              h("strong", {}, "Pay as you go"),
+              h("span", {}, perPromptLabel(pack)),
+              h(
+                "span",
+                { class: "hint" },
+                "Used only after your plan's prompts run out. One prompt = one dictation.",
+              ),
+              button,
+              h("span", { class: "hint" }, "One-time payment through Razorpay."),
+            );
+          })()
+        : null,
       !u.billingAvailable && u.planId === "free"
         ? h("p", { class: "hint" }, "Sayvox is free for now. Limits reset automatically.")
         : null,

@@ -45,9 +45,20 @@ export const subscriptionStatus = pgEnum("subscription_status", [
   "halted",
 ]);
 
+export const creditPurchaseStatus = pgEnum("credit_purchase_status", [
+  "created",
+  "paid",
+  "expired",
+  "cancelled",
+]);
+
 export const plans = pgTable("plans", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
+  /** Dictations a month on this plan; null = no prompt limit (audio caps still apply). */
+  monthlyPrompts: integer("monthly_prompts"),
+  /** One-time dictations for a trial plan (counted over the account's lifetime); null = none. */
+  trialPrompts: integer("trial_prompts"),
   monthlyAudioMinutes: integer("monthly_audio_minutes").notNull(),
   dailyCapMinutes: integer("daily_cap_minutes").notNull(),
   allowedPresets: presetEnum("allowed_presets").array().notNull(),
@@ -69,6 +80,8 @@ export const users = pgTable("users", {
   region: text("region"),
   consentedAt: ts("consented_at"),
   termsVersion: text("terms_version"),
+  /** Pay-as-you-go prompts bought and not yet used (one per dictation beyond the plan). */
+  promptCredits: integer("prompt_credits").notNull().default(0),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
@@ -169,6 +182,8 @@ export const sessions = pgTable(
     /** When the /v1/stream proxy charged this session's metered audio (once). */
     meteredAt: ts("metered_at"),
     status: sessionStatus("status").notNull().default("started"),
+    /** What pays for this dictation: "plan", "credit" (one pay-as-you-go prompt) or "owner". */
+    paidWith: text("paid_with"),
     clientVersion: text("client_version"),
     region: text("region"),
   },
@@ -205,6 +220,26 @@ export const billingEvents = pgTable(
   (t) => [primaryKey({ columns: [t.provider, t.eventId] })],
 );
 
+/** Pay-as-you-go top-ups bought through a Razorpay payment link (amounts and counts only). */
+export const creditPurchases = pgTable(
+  "credit_purchases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull().default("razorpay"),
+    /** Razorpay payment link id (plink_...). */
+    providerLinkId: text("provider_link_id").notNull().unique(),
+    prompts: integer("prompts").notNull(),
+    amountPaise: integer("amount_paise").notNull(),
+    status: creditPurchaseStatus("status").notNull().default("created"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    paidAt: ts("paid_at"),
+  },
+  (t) => [index("credit_purchases_user_idx").on(t.userId)],
+);
+
 export const schema = {
   plans,
   users,
@@ -214,4 +249,5 @@ export const schema = {
   sessions,
   usageDaily,
   billingEvents,
+  creditPurchases,
 };

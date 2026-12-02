@@ -111,6 +111,9 @@ export const EnvSchema = z.object({
     .pipe(
       z.record(z.string().regex(/^[a-z0-9_-]{1,32}$/), z.string().regex(/^plan_[A-Za-z0-9]+$/)),
     ),
+  /** Pay-as-you-go top-up: this many prompts for CREDIT_PACK_PAISE (owner: ₹100 = 100). */
+  CREDIT_PACK_PROMPTS: z.coerce.number().int().min(1).max(10_000).default(100),
+  CREDIT_PACK_PAISE: z.coerce.number().int().min(100).max(10_000_000).default(10_000),
   /** Billing cycles per subscription (Razorpay needs a count); 120 monthly = 10 years. */
   RAZORPAY_TOTAL_COUNT: z.coerce.number().int().min(1).max(1200).default(120),
 

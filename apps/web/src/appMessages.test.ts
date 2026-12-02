@@ -19,3 +19,13 @@ describe("apiErrorMessage", () => {
     expect(apiErrorMessage(new Error("x"))).toMatch(/Something went wrong/);
   });
 });
+
+describe("prompt limits", () => {
+  it("doesn't promise a reset for the free trial", () => {
+    expect(
+      apiErrorMessage(
+        new ApiFailure(402, "QUOTA_EXCEEDED", "Your 50 free prompts are used. Pick a plan."),
+      ),
+    ).toBe("Your 50 free prompts are used. Pick a plan.");
+  });
+});

@@ -1,6 +1,8 @@
 /** GET /v1/admin/usage response (apps/api/src/modules/admin/routes.ts). */
 export interface AdminUser {
   email: string;
+  plan: string;
+  credits: number;
   dictations: number;
   aiRewrites: number;
   speechChars: number;
@@ -15,7 +17,7 @@ export interface AdminUser {
 export interface AdminUsage {
   days: number;
   since: string;
-  totals: Omit<AdminUser, "email" | "lastActive"> & { users: number };
+  totals: Omit<AdminUser, "email" | "plan" | "credits" | "lastActive"> & { users: number };
   users: AdminUser[];
   daily: {
     day: string;

@@ -16,6 +16,10 @@ import { requireUser } from "../auth/plugin";
 
 export interface AdminUserRow {
   email: string;
+  /** Current plan's name ("Free trial", "Basic", "Unlimited"). */
+  plan: string;
+  /** Pay-as-you-go prompts left. */
+  credits: number;
   /** Dictations that ended with text inserted (AI-rewritten or not). */
   dictations: number;
   /** Of those, the ones the AI turned into a prompt, email or clean text. */
@@ -43,7 +47,7 @@ export interface AdminDayRow {
 export interface AdminUsageResponse {
   days: number;
   since: string;
-  totals: Omit<AdminUserRow, "email" | "lastActive"> & { users: number };
+  totals: Omit<AdminUserRow, "email" | "plan" | "credits" | "lastActive"> & { users: number };
   users: AdminUserRow[];
   daily: AdminDayRow[];
   /** Rupees per US dollar for showing cost in ₹; null when no rate could be fetched. */
@@ -109,7 +113,7 @@ export function createDbAdminReport(db: Db): AdminReport {
       const done = sql`s.status IN ('completed', 'raw_fallback')`;
       const [users, costs, daily] = await Promise.all([
         db.execute(sql`
-          SELECT u.id, u.email,
+          SELECT u.id, u.email, p.name AS plan_name, u.prompt_credits,
             count(*) FILTER (WHERE ${done}) AS dictations,
             count(*) FILTER (WHERE ${done} AND s.model_used IS NOT NULL) AS ai_rewrites,
             coalesce(sum(s.speech_chars), 0) AS speech_chars,
@@ -119,8 +123,9 @@ export function createDbAdminReport(db: Db): AdminReport {
             coalesce(sum(s.audio_seconds), 0) AS audio_seconds,
             max(s.started_at) FILTER (WHERE ${done}) AS last_active
           FROM users u JOIN sessions s ON s.user_id = u.id
+          LEFT JOIN plans p ON p.id = u.plan_id
           WHERE s.started_at >= ${since.toISOString()}
-          GROUP BY u.id, u.email`),
+          GROUP BY u.id, u.email, p.name, u.prompt_credits`),
         db.execute(sql`
           SELECT user_id, sum(llm_cost_usd + stt_cost_usd) AS cost
           FROM usage_daily WHERE day >= ${since.toISOString().slice(0, 10)}
@@ -141,6 +146,8 @@ export function createDbAdminReport(db: Db): AdminReport {
         users: users.rows
           .map((r) => ({
             email: String(r["email"]),
+            plan: r["plan_name"] ? String(r["plan_name"]) : "—",
+            credits: num(r["prompt_credits"]),
             dictations: num(r["dictations"]),
             aiRewrites: num(r["ai_rewrites"]),
             speechChars: num(r["speech_chars"]),
@@ -184,7 +191,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       deps.usdInr ? deps.usdInr().catch(() => null) : Promise.resolve(null),
     ]);
     void reply.header("cache-control", "no-store");
-    const sum = (k: keyof Omit<AdminUserRow, "email" | "lastActive">) =>
+    const sum = (k: keyof Omit<AdminUserRow, "email" | "plan" | "credits" | "lastActive">) =>
       Math.round(users.reduce((n, u) => n + u[k], 0) * 10_000) / 10_000;
     return {
       days,

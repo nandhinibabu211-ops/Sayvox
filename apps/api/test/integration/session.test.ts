@@ -25,7 +25,9 @@ const mintToken = vi.fn(async ({ maxSessionSeconds }: { maxSessionSeconds: numbe
   expiresAt: new Date(clock.getTime() + 15 * 60_000),
 }));
 
-function app(opts: { killSwitch?: boolean; rate?: number } = {}) {
+function app(
+  opts: { killSwitch?: boolean; rate?: number; billing?: boolean; admins?: string[] } = {},
+) {
   const env = loadEnv({
     DATABASE_URL: "x",
     REDIS_URL: "x",
@@ -47,6 +49,8 @@ function app(opts: { killSwitch?: boolean; rate?: number } = {}) {
       mintToken,
       region: "us-east4",
       ...(opts.rate ? { rateLimitPerMinute: opts.rate } : {}),
+      billingAvailable: opts.billing ?? false,
+      adminEmails: opts.admins ?? [],
       now: () => clock,
     },
   });
@@ -310,5 +314,80 @@ describe("abandoned-session sweeper (T033)", () => {
     const [row] = await pg.handle.db.select().from(sessions).where(eq(sessions.id, sessionId));
     expect(row!.status).toBe("abandoned");
     await a.close();
+  });
+});
+
+describe("prompt limits and pay-as-you-go credits", () => {
+  /** One full dictation: start, stream-proxy charge, end. Returns the session id. */
+  async function dictate(a: ReturnType<typeof app>, sub: string, result = "inserted") {
+    const res = await start(a, sub);
+    if (res.statusCode !== 200) return { res, sessionId: null };
+    const { sessionId } = res.json();
+    await createAudioCharger(
+      pg.handle.db,
+      redis,
+    )({
+      userId: await userId(sub),
+      sessionId,
+      seconds: 3,
+      keytermsUsed: false,
+      at: clock,
+    });
+    await end(a, sub, sessionId, endBody(3, result));
+    return { res, sessionId };
+  }
+
+  async function usePlanPrompts(sub: string, n: number) {
+    const uid = await userId(sub);
+    await pg.handle.db.insert(sessions).values(
+      Array.from({ length: n }, () => ({
+        userId: uid,
+        startedAt: clock,
+        status: "completed" as const,
+        paidWith: "plan",
+        meteredAt: clock,
+        audioSeconds: "1.00",
+      })),
+    );
+  }
+
+  it("ends the 50-prompt trial, then spends credits, and refunds a failed one", async () => {
+    const a = app({ billing: true });
+    expect((await dictate(a, "u-trial")).res.statusCode).toBe(200);
+    const uid = await userId("u-trial");
+    const [first] = await pg.handle.db.select().from(sessions).where(eq(sessions.userId, uid));
+    expect(first?.paidWith).toBe("plan");
+
+    await usePlanPrompts("u-trial", 49);
+    const blocked = await start(a, "u-trial");
+    expect(blocked.statusCode).toBe(402);
+    expect(ErrorEnvelope.parse(blocked.json()).error.message).toMatch(/50 free prompts/);
+
+    await pg.handle.db.update(users).set({ promptCredits: 2 }).where(eq(users.id, uid));
+    const paid = await dictate(a, "u-trial");
+    expect(paid.res.statusCode).toBe(200);
+    const [row] = await pg.handle.db
+      .select()
+      .from(sessions)
+      .where(eq(sessions.id, paid.sessionId!));
+    expect(row?.paidWith).toBe("credit");
+    expect(paid.res.json().maxSessionSeconds).toBe(300);
+    let [u] = await pg.handle.db.select().from(users).where(eq(users.id, uid));
+    expect(u?.promptCredits).toBe(1);
+
+    await dictate(a, "u-trial", "failed");
+    [u] = await pg.handle.db.select().from(users).where(eq(users.id, uid));
+    expect(u?.promptCredits).toBe(1);
+    await a.close();
+  });
+
+  it("doesn't limit prompts for owners or before payments are set up", async () => {
+    await start(app(), "u-owner");
+    await usePlanPrompts("u-owner", 60);
+    expect((await start(app(), "u-owner")).statusCode).toBe(200);
+    expect(
+      (await start(app({ billing: true, admins: ["U-Owner@Example.com"] }), "u-owner")).statusCode,
+    ).toBe(200);
+    expect((await start(app({ billing: true }), "u-owner")).statusCode).toBe(402);
   });
 });

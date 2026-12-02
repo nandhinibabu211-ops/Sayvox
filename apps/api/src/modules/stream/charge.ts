@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Redis } from "ioredis";
 import type { Db } from "../../lib/db/client";
-import { sessions, usageDaily } from "../../lib/db/schema";
+import { sessions, usageDaily, users } from "../../lib/db/schema";
 import { sttCostUsd } from "../limits/policy";
 import { addUsedSeconds } from "../limits/store";
 
@@ -10,6 +10,9 @@ import { addUsedSeconds } from "../limits/store";
  * usage is added: `/v1/session/:id/end` records the result and timings but no longer trusts
  * the client's `audioSeconds`. Runs once per session (tickets are single-use); the
  * `metered_at IS NULL` guard makes a repeat a no-op anyway.
+ *
+ * A dictation paid with a pay-as-you-go credit (`paid_with = 'credit'`) spends the credit
+ * here, once audio was actually streamed; `/end` gives it back if the dictation failed.
  */
 export interface ChargeInput {
   userId: string;
@@ -43,8 +46,14 @@ export function createAudioCharger(db: Db, redis: Redis): ChargeAudio {
             sql`${sessions.meteredAt} IS NULL`,
           ),
         )
-        .returning({ id: sessions.id });
+        .returning({ id: sessions.id, paidWith: sessions.paidWith });
       if (updated.length === 0) return false;
+      if (s > 0 && updated[0]?.paidWith === "credit") {
+        await tx
+          .update(users)
+          .set({ promptCredits: sql`greatest(${users.promptCredits} - 1, 0)` })
+          .where(eq(users.id, userId));
+      }
       if (s > 0) {
         await tx
           .insert(usageDaily)

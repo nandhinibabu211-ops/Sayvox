@@ -5,7 +5,13 @@ import { Redis } from "ioredis";
 import { createHmac } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../../src/app";
-import { settings, subscriptions, usageDaily, users } from "../../src/lib/db/schema";
+import {
+  creditPurchases,
+  settings,
+  subscriptions,
+  usageDaily,
+  users,
+} from "../../src/lib/db/schema";
 import { createLogger } from "../../src/lib/logger";
 import type { RazorpayClient, RazorpaySubscription } from "../../src/lib/razorpay/client";
 import { createUserResolver } from "../../src/modules/auth/users";
@@ -39,6 +45,11 @@ function fakeRazorpay() {
       subs.set(id, s);
       calls.push(`create:${i.planId}:${i.totalCount}`);
       return s;
+    },
+    async createPaymentLink(i) {
+      const id = `plink_${++seq}`;
+      calls.push(`link:${i.amount}:${i.referenceId}`);
+      return { id, short_url: `https://rzp.io/i/${id}`, status: "created", amount: i.amount };
     },
     async fetchSubscription(id) {
       return subs.get(id)!;
@@ -156,7 +167,7 @@ describe("GET /v1/usage (T085)", () => {
     const body = UsageResponse.parse(res.json());
     expect(body).toMatchObject({
       planId: "free",
-      planName: "Free",
+      planName: "Free trial",
       todayMinutes: 4.5,
       dailyCapMinutes: 10,
       periodMinutes: 34.5,
@@ -165,6 +176,11 @@ describe("GET /v1/usage (T085)", () => {
       periodResetAt: "2026-12-01T00:00:00.000Z",
       subscription: null,
       billingAvailable: true,
+      promptsUsed: 0,
+      promptLimit: 50,
+      promptPeriod: "trial",
+      credits: 0,
+      creditPack: { prompts: 100, priceCents: 10_000, currency: "INR" },
     });
     expect(body.upgrades.map((p) => p.planId)).toEqual(["pro"]);
     await a.close();
@@ -175,7 +191,13 @@ describe("GET /v1/usage (T085)", () => {
     const body = UsageResponse.parse(
       (await a.inject({ method: "GET", url: "/v1/usage", headers: auth("u-nobill") })).json(),
     );
-    expect(body).toMatchObject({ billingAvailable: false, upgrades: [] });
+    expect(body).toMatchObject({
+      billingAvailable: false,
+      upgrades: [],
+      promptLimit: null,
+      promptPeriod: null,
+      creditPack: null,
+    });
     await a.close();
   });
 });
@@ -426,5 +448,105 @@ describe("cancellation", () => {
     expect(rz.calls).toEqual(
       expect.arrayContaining([`cancel:${s1.id}:false`, "cancel:sub_gone:false"]),
     );
+  });
+});
+
+/** POST a signed payment-link webhook exactly as Razorpay would. */
+function linkWebhook(
+  a: ReturnType<typeof app>,
+  event: string,
+  entity: { id: string; amount_paid?: number; status?: string },
+  eventId = `evt_${++seq}`,
+) {
+  const body = JSON.stringify({
+    entity: "event",
+    event,
+    contains: ["payment_link", "order", "payment"],
+    created_at: Math.floor(clock.getTime() / 1000),
+    payload: { payment_link: { entity: { status: "paid", notes: null, ...entity } } },
+  });
+  return a.inject({
+    method: "POST",
+    url: "/v1/billing/webhook",
+    headers: {
+      "content-type": "application/json",
+      "x-razorpay-signature": createHmac("sha256", SECRET).update(body).digest("hex"),
+      "x-razorpay-event-id": eventId,
+    },
+    payload: body,
+  });
+}
+
+describe("pay-as-you-go credits", () => {
+  async function buy(a: ReturnType<typeof app>, sub: string) {
+    const res = await a.inject({
+      method: "POST",
+      url: "/v1/billing/credits",
+      headers: auth(sub),
+      payload: {},
+    });
+    expect(res.statusCode).toBe(200);
+    const linkId = CheckoutResponse.parse(res.json()).url.split("/").pop()!;
+    const u = await userBySub(sub);
+    return { linkId, user: u };
+  }
+
+  it("a paid link adds 100 credits once; usage shows them", async () => {
+    const a = app();
+    const { linkId, user } = await buy(a, "u-credits");
+    const [row] = await pg.handle.db
+      .select()
+      .from(creditPurchases)
+      .where(eq(creditPurchases.providerLinkId, linkId));
+    expect(row).toMatchObject({ userId: user.id, prompts: 100, amountPaise: 10_000 });
+    expect(row?.status).toBe("created");
+
+    const paid = await linkWebhook(a, "payment_link.paid", { id: linkId, amount_paid: 10_000 });
+    expect(paid.json()).toEqual({ status: "applied" });
+    // Same event again (retry) and a second paid event: no double credit.
+    expect(
+      (await linkWebhook(a, "payment_link.paid", { id: linkId, amount_paid: 10_000 })).json(),
+    ).toEqual({ status: "stale" });
+    expect((await userBySub("u-credits")).promptCredits).toBe(100);
+
+    const usage = UsageResponse.parse(
+      (await a.inject({ method: "GET", url: "/v1/usage", headers: auth("u-credits") })).json(),
+    );
+    expect(usage.credits).toBe(100);
+    await a.close();
+  });
+
+  it("ignores an underpaid, expired or unknown link", async () => {
+    const a = app();
+    const { linkId } = await buy(a, "u-credits-2");
+    expect(
+      (await linkWebhook(a, "payment_link.paid", { id: linkId, amount_paid: 500 })).json(),
+    ).toEqual({ status: "underpaid" });
+    expect((await linkWebhook(a, "payment_link.expired", { id: linkId })).json()).toEqual({
+      status: "applied",
+    });
+    expect(
+      (await linkWebhook(a, "payment_link.paid", { id: linkId, amount_paid: 10_000 })).json(),
+    ).toEqual({ status: "stale" });
+    expect(
+      (await linkWebhook(a, "payment_link.paid", { id: "plink_nobody", amount_paid: 1 })).json(),
+    ).toEqual({ status: "unknown" });
+    expect((await userBySub("u-credits-2")).promptCredits).toBe(0);
+    await a.close();
+  });
+
+  it("returns 503 while billing isn't configured", async () => {
+    const a = app({ razorpay: null });
+    expect(
+      (
+        await a.inject({
+          method: "POST",
+          url: "/v1/billing/credits",
+          headers: auth("u-credits-3"),
+          payload: {},
+        })
+      ).statusCode,
+    ).toBe(503);
+    await a.close();
   });
 });
