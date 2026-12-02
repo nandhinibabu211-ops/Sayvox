@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatInr, formatUsd, sortUsers, type AdminUser } from "./adminData";
+import { costPerPrompt, formatInr, formatUsd, sortUsers, type AdminUser } from "./adminData";
 
 describe("cost formatting", () => {
   it("shows dollars and rupees", () => {
@@ -8,6 +8,28 @@ describe("cost formatting", () => {
     expect(formatInr(0.0124, 92.5)).toBe("₹1.15");
     expect(formatInr(1000, 92.5)).toBe("₹92,500.00");
     expect(formatInr(1, null)).toBe("—");
+    expect(formatUsd(null)).toBe("—");
+    expect(formatInr(null, 92.5)).toBe("—");
+  });
+
+  it("averages cost per prompt", () => {
+    expect(costPerPrompt(0.5, 50)).toBe(0.01);
+    expect(costPerPrompt(0.5, 0)).toBeNull();
+    expect(formatUsd(costPerPrompt(0.5, 50))).toBe("$0.0100");
+    expect(formatInr(costPerPrompt(0.5, 50), 92.5)).toBe("₹0.93");
+  });
+
+  it("sorts by cost per prompt, users without prompts last", () => {
+    const list = [
+      u("a@x.com", { costUsd: 1, dictations: 10 }),
+      u("b@x.com", { costUsd: 1, dictations: 50 }),
+      u("c@x.com", { costUsd: 0, dictations: 0 }),
+    ];
+    expect(sortUsers(list, "perPromptUsd", -1).map((x) => x.email)).toEqual([
+      "a@x.com",
+      "b@x.com",
+      "c@x.com",
+    ]);
   });
 });
 
