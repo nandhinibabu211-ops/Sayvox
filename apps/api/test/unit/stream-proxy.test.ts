@@ -158,7 +158,12 @@ describe("/v1/stream proxy (audit SEC-03)", () => {
     await until(() => got.some((m) => m.includes("committed_transcript")));
     ws.close();
     await until(() => h.charges.length === 1);
-    expect(h.charges[0]).toMatchObject({ sessionId: SESSION, userId: "user-1", seconds: 1.25 });
+    expect(h.charges[0]).toMatchObject({
+      sessionId: SESSION,
+      userId: "user-1",
+      seconds: 1.25,
+      speechChars: 5, // "hello": counted, not kept
+    });
     expect(h.upstreamGot).toHaveLength(4);
     // The Scribe token is used upstream only.
     expect(h.upstreamUrl[0]).toContain("token=scribe-secret");

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Sayvox admin</title>
+    <link rel="stylesheet" href="/src/legal.css" />
+    <link rel="stylesheet" href="/src/app.css" />
+    <link rel="stylesheet" href="/src/admin.css" />
+  </head>
+  <body>
+    <main class="doc webapp admin">
+      <header class="bar">
+        <a class="brand" href="/">Sayvox admin</a>
+        <span id="who" class="hint"></span>
+        <button id="signout" type="button" class="link" hidden>Sign out</button>
+      </header>
+
+      <section id="signin-view" class="card">
+        <h1>Admin sign-in</h1>
+        <p class="hint">Only admin accounts can see this page.</p>
+        <form id="signin-form">
+          <label>Email <input id="email" type="email" autocomplete="email" required /></label>
+          <label
+            >Password
+            <input
+              id="password"
+              type="password"
+              autocomplete="current-password"
+              minlength="8"
+              required
+          /></label>
+          <button type="submit" class="primary">Sign in</button>
+        </form>
+      </section>
+
+      <section id="admin-view" hidden>
+        <div class="row">
+          <label class="inline"
+            >Period
+            <select id="days">
+              <option value="1">Last 24 hours</option>
+              <option value="7">Last 7 days</option>
+              <option value="30" selected>Last 30 days</option>
+              <option value="90">Last 90 days</option>
+              <option value="365">Last 365 days</option>
+            </select>
+          </label>
+          <button id="refresh" type="button" class="primary">Refresh</button>
+          <span id="updated" class="hint"></span>
+        </div>
+
+        <div id="totals" class="tiles" aria-label="Totals"></div>
+
+        <h2>Users</h2>
+        <div class="table-wrap">
+          <table id="users">
+            <thead>
+              <tr>
+                <th data-key="email" scope="col">User</th>
+                <th data-key="dictations" scope="col" class="num">Prompts</th>
+                <th data-key="aiRewrites" scope="col" class="num">AI rewrites</th>
+                <th data-key="speechChars" scope="col" class="num">Characters spoken</th>
+                <th data-key="resultChars" scope="col" class="num">Characters written</th>
+                <th data-key="tokens" scope="col" class="num">Tokens</th>
+                <th data-key="audioMinutes" scope="col" class="num">Minutes</th>
+                <th data-key="costUsd" scope="col" class="num">Cost (US$)</th>
+                <th data-key="lastActive" scope="col">Last active</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="hint">
+          Prompts: dictations that ended with text inserted. Tokens: AI input + output. Click a
+          column to sort. Sayvox stores counts only, never what anyone said.
+        </p>
+
+        <h2>By day (UTC)</h2>
+        <div class="table-wrap">
+          <table id="daily">
+            <thead>
+              <tr>
+                <th scope="col">Day</th>
+                <th scope="col" class="num">Active users</th>
+                <th scope="col" class="num">Prompts</th>
+                <th scope="col" class="num">Characters spoken</th>
+                <th scope="col" class="num">Tokens</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <p id="status" role="status" aria-live="polite"></p>
+    </main>
+    <!-- Runtime config from the server (nginx.conf.template); absent in vite dev. -->
+    <script src="/config.js"></script>
+    <script type="module" src="/src/admin.ts"></script>
+  </body>
+</html>

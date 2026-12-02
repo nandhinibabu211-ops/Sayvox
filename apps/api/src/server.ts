@@ -1,3 +1,4 @@
+import { createDbAdminReport } from "./modules/admin/routes";
 import { buildApp } from "./app";
 import { loadEnv } from "./config/env";
 import { createDb } from "./lib/db/client";
@@ -155,6 +156,10 @@ const app = buildApp({
     ...(razorpay ? { cancelSubscriptions: createSubscriptionCanceller(razorpay) } : {}),
   },
   usage: { db: database.db, redis, planMap, billingAvailable },
+  admin: {
+    adminEmails: env.ADMIN_EMAILS.split(","),
+    report: createDbAdminReport(database.db),
+  },
   stream: {
     takeTicket: (ticket) => takeTicket(redis, ticket),
     charge: createAudioCharger(database.db, redis),

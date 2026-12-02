@@ -37,6 +37,16 @@ export interface StreamDeps {
   now?: () => Date;
 }
 
+/** Characters in a `committed_transcript` message's text (Tamil letters count as one each). */
+function characterCount(message: string): number | undefined {
+  try {
+    const m = JSON.parse(message) as { text?: unknown };
+    return typeof m.text === "string" ? [...m.text.trim()].length : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function reject(socket: Duplex, status: 400 | 401 | 503): void {
   const text = { 400: "Bad Request", 401: "Unauthorized", 503: "Service Unavailable" }[status];
   socket.write(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
@@ -75,6 +85,8 @@ export function registerStreamProxy(app: FastifyInstance, deps: StreamDeps): voi
     let committed = false;
     let closedBy = "server";
     let upstreamEvent = "";
+    /** Length of the final transcript; the text itself is only passed on. */
+    let speechChars: number | undefined;
     // `upstream` is created below; these only run later (on messages, timers, close).
     const sendUp = (msg: string) => upstream.send(msg);
 
@@ -120,6 +132,7 @@ export function registerStreamProxy(app: FastifyInstance, deps: StreamDeps): voi
           keytermsUsed: t.keytermsUsed,
           at: now(),
           ...(upstream.costUsd ? { costUsd: upstream.costUsd() } : {}),
+          ...(speechChars !== undefined ? { speechChars } : {}),
         })
         .catch((err: unknown) =>
           app.log.error(
@@ -138,6 +151,7 @@ export function registerStreamProxy(app: FastifyInstance, deps: StreamDeps): voi
       message: (text) => {
         // Message type only (never the transcript) for the "stream ended" line.
         upstreamEvent = /"message_type":"([a-z_]+)"/.exec(text)?.[1] ?? upstreamEvent;
+        if (upstreamEvent === "committed_transcript") speechChars = characterCount(text);
         toClient(text);
       },
       close: (code) => finish(code),

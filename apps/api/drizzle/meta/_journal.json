@@ -43,6 +43,13 @@
       "when": 1795694787031,
       "tag": "0005_translate_mode_hotkey",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796190980480,
+      "tag": "0006_usage_counts",
+      "breakpoints": true
     }
   ]
 }

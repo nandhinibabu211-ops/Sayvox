@@ -5,6 +5,7 @@
 1. **Hold the shortcut and speak.** Your microphone audio goes through Sayvox's server to a
    speech-to-text model on OpenRouter (Gemini 3.1 Pro; ElevenLabs Scribe v2 runs alongside and
    is used if Gemini is slow or fails, and for the live text while you speak). Sayvox measures how long the audio is for your usage limit and never stores it.
+   It also counts how many characters were spoken and written (the number only, never the text).
 2. **Let go.** The model writes what you said. While you speak, the text so far appears in
    the overlay every couple of seconds.
 3. **Sayvox shapes the text** by the mode (section 3) and types it where your cursor is.
@@ -55,3 +56,11 @@ speak (it cycles Dictation → Prompt → Email → English for that one dictati
 
 **In the browser (`/app`):** hold the button or the **Space bar**, speak, let go, then **Copy**.
 Pick the mode (including English) and your language at the top of the page.
+
+## Admin page (`/admin`)
+
+For the Sayvox owner: per user, how many prompts (dictations), AI rewrites, characters spoken
+and written, tokens, audio minutes and cost, for the last 1, 7, 30, 90 or 365 days, plus a
+daily table. Only the emails listed in the API's `ADMIN_EMAILS` setting (Terraform variable
+`admin_emails`, comma-separated) can open it; everyone else gets "This account isn't an admin".
+It shows counts only: Sayvox never stores what anyone said.

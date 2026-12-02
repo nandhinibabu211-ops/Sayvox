@@ -11,6 +11,8 @@ export interface RewriteResult {
   fallbackUsed: boolean;
   inputTokens: number;
   outputTokens: number;
+  /** Characters of rewritten text sent back (a count only). */
+  resultChars: number;
   ttftMs: number | null;
   totalMs: number;
   llmCostUsd: number;
@@ -71,6 +73,7 @@ export function createDbRewriteStore(db: Db): RewriteStore {
             fallbackUsed: r.fallbackUsed,
             inputTokens: r.inputTokens,
             outputTokens: r.outputTokens,
+            resultChars: r.resultChars,
             ttftMs: r.ttftMs,
             totalMs: r.totalMs,
           })

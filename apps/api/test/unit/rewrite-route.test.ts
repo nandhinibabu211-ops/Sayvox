@@ -140,6 +140,13 @@ describe("POST /v1/rewrite (T042, contracts/rewrite-sse.md)", () => {
       targetApp: "cursor.exe",
     });
     expect(records[0]!.llmCostUsd).toBeGreaterThan(0);
+    // Characters counted from what was streamed back; the text itself isn't recorded.
+    const streamed = events
+      .filter((e) => e.event === "token")
+      .map((e) => (e.data as { text: string }).text)
+      .join("");
+    expect(records[0]!.resultChars).toBe([...streamed].length);
+    expect(JSON.stringify(records[0])).not.toContain(streamed);
     await app.close();
   });
 
