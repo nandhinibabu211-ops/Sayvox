@@ -133,10 +133,22 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
 
       # Files first, manifest last: an app never sees a manifest whose package isn't there.
+      # One file per gcloud call (the Windows gcloud wrapper merges an array into one path),
+      # each checked: a failed upload must stop the job before the manifest goes out.
       - name: Publish the staging update
         run: |
+          function Copy-ToBucket($from, $to, $cache) {
+            gcloud storage cp $from $to --cache-control=$cache
+            if ($LASTEXITCODE -ne 0) { Write-Error "upload failed: $from"; exit 1 }
+          }
           $dest = "gs://$env:BUCKET/releases/staging/v$env:VERSION/"
-          gcloud storage cp (Get-ChildItem out/* -File -Exclude latest.json).FullName $dest --cache-control="public, max-age=31536000, immutable"
-          gcloud storage cp out/latest/Sayvox-setup.exe "gs://$env:BUCKET/releases/staging/latest/Sayvox-setup.exe" --cache-control="no-cache, max-age=0"
-          gcloud storage cp out/latest.json "gs://$env:BUCKET/updates/staging/latest.json" --cache-control="no-cache, max-age=0"
+          foreach ($f in Get-ChildItem out/* -File -Exclude latest.json) {
+            Copy-ToBucket $f.FullName $dest "public, max-age=31536000, immutable"
+          }
+          Copy-ToBucket out/latest/Sayvox-setup.exe "gs://$env:BUCKET/releases/staging/latest/Sayvox-setup.exe" "no-cache, max-age=0"
+          # The package the manifest points at must be downloadable before we publish it.
+          $pkg = (Get-Content out/latest.json -Raw | ConvertFrom-Json).platforms.'windows-x86_64'.url
+          $code = (Invoke-WebRequest -Method Head -Uri $pkg -SkipHttpErrorCheck).StatusCode
+          if ($code -ne 200) { Write-Error "update package not reachable ($code): $pkg"; exit 1 }
+          Copy-ToBucket out/latest.json "gs://$env:BUCKET/updates/staging/latest.json" "no-cache, max-age=0"
           "Live: https://storage.googleapis.com/$env:BUCKET/updates/staging/latest.json ($env:VERSION)"
