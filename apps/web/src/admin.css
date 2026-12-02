@@ -4,6 +4,23 @@
   max-width: 1100px;
 }
 
+/* Stays styled when "Show password" turns it into a text field. */
+#password {
+  font: inherit;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
 .row {
   display: flex;
   align-items: end;

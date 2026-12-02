@@ -114,6 +114,12 @@ variable "admin_emails" {
   default     = ""
 }
 
+variable "extra_cors_origins" {
+  description = "Comma-separated extra web origins the API accepts, e.g. the web service's other Cloud Run URL (https://<service>-<hash>-<region>.a.run.app)."
+  type        = string
+  default     = ""
+}
+
 variable "billing_enabled" {
   description = "Mount the Razorpay secrets. Add their versions in Secret Manager first."
   type        = bool
