@@ -1,4 +1,4 @@
-import { createDbAdminReport } from "./modules/admin/routes";
+import { createDbAdminReport, createUsdInrRate } from "./modules/admin/routes";
 import { buildApp } from "./app";
 import { loadEnv } from "./config/env";
 import { createDb } from "./lib/db/client";
@@ -159,6 +159,7 @@ const app = buildApp({
   admin: {
     adminEmails: env.ADMIN_EMAILS.split(","),
     report: createDbAdminReport(database.db),
+    usdInr: createUsdInrRate(),
   },
   stream: {
     takeTicket: (ticket) => takeTicket(redis, ticket),

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { sortUsers, type AdminUser } from "./adminData";
+import { formatInr, formatUsd, sortUsers, type AdminUser } from "./adminData";
+
+describe("cost formatting", () => {
+  it("shows dollars and rupees", () => {
+    expect(formatUsd(0.0124)).toBe("$0.0124");
+    expect(formatUsd(12.5)).toBe("$12.50");
+    expect(formatInr(0.0124, 92.5)).toBe("₹1.15");
+    expect(formatInr(1000, 92.5)).toBe("₹92,500.00");
+    expect(formatInr(1, null)).toBe("—");
+  });
+});
 
 const u = (email: string, over: Partial<AdminUser> = {}): AdminUser => ({
   email,

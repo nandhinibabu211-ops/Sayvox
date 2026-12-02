@@ -25,16 +25,36 @@ export interface AdminUsage {
     inputTokens: number;
     outputTokens: number;
   }[];
+  /** Rupees per US dollar; null when the API couldn't get a rate. */
+  inrPerUsd: number | null;
+  rateDate: string | null;
 }
 
-export type SortKey = Exclude<keyof AdminUser, "inputTokens" | "outputTokens"> | "tokens";
+export type SortKey =
+  Exclude<keyof AdminUser, "inputTokens" | "outputTokens"> | "tokens" | "costInr";
 
 const value = (u: AdminUser, key: SortKey): string | number =>
   key === "tokens"
     ? u.inputTokens + u.outputTokens
-    : key === "lastActive"
-      ? (u.lastActive ?? "")
-      : u[key];
+    : key === "costInr"
+      ? u.costUsd
+      : key === "lastActive"
+        ? (u.lastActive ?? "")
+        : u[key];
+
+/** "$0.0124" (4 decimals under a dollar, else 2). */
+export function formatUsd(usd: number): string {
+  return `$${usd.toFixed(usd < 1 ? 4 : 2)}`;
+}
+
+/** Dollars in rupees, "₹1.15" (2 decimals), or "—" without a rate. */
+export function formatInr(usd: number, inrPerUsd: number | null): string {
+  if (inrPerUsd === null) return "—";
+  return `₹${(usd * inrPerUsd).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
 
 /** A sorted copy; ties fall back to the email so the order is stable. */
 export function sortUsers(users: readonly AdminUser[], key: SortKey, dir: 1 | -1): AdminUser[] {

@@ -46,6 +46,15 @@ export interface AdminUsageResponse {
   totals: Omit<AdminUserRow, "email" | "lastActive"> & { users: number };
   users: AdminUserRow[];
   daily: AdminDayRow[];
+  /** Rupees per US dollar for showing cost in ₹; null when no rate could be fetched. */
+  inrPerUsd: number | null;
+  /** Day the rate was published (YYYY-MM-DD). */
+  rateDate: string | null;
+}
+
+export interface UsdInrRate {
+  inrPerUsd: number;
+  date: string;
 }
 
 export interface AdminReport {
@@ -56,7 +65,38 @@ export interface AdminDeps {
   /** Lower-case emails allowed to see the admin page. Empty = nobody. */
   adminEmails: readonly string[];
   report: AdminReport;
+  /** USD→INR rate; null when unavailable (the page then shows dollars only). */
+  usdInr?: () => Promise<UsdInrRate | null>;
   now?: () => Date;
+}
+
+const RATE_URL = "https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR";
+const RATE_TTL_MS = 6 * 3_600_000;
+
+/**
+ * USD→INR from Frankfurter (European Central Bank daily reference rates; free, no key).
+ * The request carries no user data. Cached for 6 hours; on failure the last good rate is
+ * kept, or null before the first success.
+ */
+export function createUsdInrRate(
+  fetchImpl: typeof fetch = fetch,
+  now: () => number = Date.now,
+): () => Promise<UsdInrRate | null> {
+  let cached: (UsdInrRate & { at: number }) | null = null;
+  return async () => {
+    if (cached && now() - cached.at < RATE_TTL_MS) return cached;
+    try {
+      const res = await fetchImpl(RATE_URL, { signal: AbortSignal.timeout(3000) });
+      if (!res.ok) throw new Error(`rate ${res.status}`);
+      const body = (await res.json()) as { date?: unknown; rates?: { INR?: unknown } };
+      const inr = Number(body.rates?.INR);
+      if (!(inr > 0) || typeof body.date !== "string") throw new Error("bad rate");
+      cached = { inrPerUsd: inr, date: body.date, at: now() };
+    } catch {
+      // Keep the last good rate (if any); cost in dollars still shows.
+    }
+    return cached;
+  };
 }
 
 const Query = z.object({ days: z.coerce.number().int().min(1).max(365).default(30) });
@@ -139,7 +179,10 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
     }
     const { days } = Query.parse(req.query);
     const since = new Date(now().getTime() - days * 86_400_000);
-    const { users, daily } = await deps.report.usage(since);
+    const [{ users, daily }, rate] = await Promise.all([
+      deps.report.usage(since),
+      deps.usdInr ? deps.usdInr().catch(() => null) : Promise.resolve(null),
+    ]);
     void reply.header("cache-control", "no-store");
     const sum = (k: keyof Omit<AdminUserRow, "email" | "lastActive">) =>
       Math.round(users.reduce((n, u) => n + u[k], 0) * 10_000) / 10_000;
@@ -159,6 +202,8 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       },
       users,
       daily,
+      inrPerUsd: rate?.inrPerUsd ?? null,
+      rateDate: rate?.date ?? null,
     };
   });
 }
