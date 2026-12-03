@@ -42,45 +42,76 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
-function row(cells: [string, string?][]): HTMLTableRowElement {
+function row(cells: (string | [string, string?] | HTMLTableCellElement)[]): HTMLTableRowElement {
   const tr = el("tr");
-  tr.append(...cells.map(([text, cls]) => el("td", text, cls)));
+  tr.append(
+    ...cells.map((c) =>
+      c instanceof HTMLTableCellElement
+        ? c
+        : typeof c === "string"
+          ? el("td", c)
+          : el("td", c[0], c[1]),
+    ),
+  );
   return tr;
 }
 
-/** A table of one user's prompts: Prompt 1, 2, 3... each with its cost, then their total. */
+/** A cost cell: rupees, with the exact US$ amount under it. */
+function costCell(usd: number, rate: number | null, approx = false): HTMLTableCellElement {
+  const mark = approx ? "≈ " : "";
+  const td = el("td", undefined, "num cost");
+  td.append(el("span", mark + formatInr(usd, rate)), el("span", mark + formatUsd(usd), "usd"));
+  return td;
+}
+
+const promptsNoun = (n: number) => `${n} ${n === 1 ? "prompt" : "prompts"}`;
+
+function renderSummary(users: UserBreakdown[], rate: number | null): void {
+  const rows = users.map((u) =>
+    row([u.email, [String(u.prompts.length), "num"], costCell(u.totalUsd, rate)]),
+  );
+  if (!rows.length) {
+    const td = el("td", "No prompts yet.", "empty");
+    td.colSpan = 3;
+    rows.push(row([td]));
+  }
+  $<HTMLTableElement>("summary").tBodies[0]!.replaceChildren(...rows);
+}
+
+/** One user's prompts: Prompt 1, 2, 3... each with its cost split, then their totals. */
 function userTable(u: UserBreakdown, rate: number | null): HTMLElement {
-  const approx = (p: { estimated: boolean }, text: string) => (p.estimated ? `≈ ${text}` : text);
   const section = el("section", undefined, "user");
-  const noun = u.prompts.length === 1 ? "prompt" : "prompts";
-  section.append(el("h2", `${u.email} (${u.prompts.length} ${noun})`));
+  section.append(el("h2", `${u.email} (${promptsNoun(u.prompts.length)})`));
 
   const table = el("table");
   const head = el("tr");
   head.append(
     el("th", "Prompt"),
     el("th", "Time"),
-    el("th", "Cost (₹)", "num"),
-    el("th", "Cost (US$)", "num"),
+    el("th", "Speech-to-text", "num"),
+    el("th", "AI rewrite", "num"),
+    el("th", "Total", "num"),
   );
   table.append(el("thead"), el("tbody"), el("tfoot"));
   table.tHead!.append(head);
   table.tBodies[0]!.append(
     ...u.prompts.map((p) =>
       row([
-        [`Prompt ${p.n}`],
-        [when(p.at)],
-        [approx(p, formatInr(p.costUsd, rate)), "num"],
-        [approx(p, formatUsd(p.costUsd)), "num"],
+        `Prompt ${p.n}`,
+        when(p.at),
+        costCell(p.speechCostUsd, rate, p.estimated),
+        costCell(p.aiCostUsd, rate, p.estimated),
+        costCell(p.costUsd, rate, p.estimated),
       ]),
     ),
   );
   table.tFoot!.append(
     row([
-      [`Total for ${u.prompts.length} ${noun}`],
-      [""],
-      [formatInr(u.totalUsd, rate), "num"],
-      [formatUsd(u.totalUsd), "num"],
+      `Total for ${promptsNoun(u.prompts.length)}`,
+      "",
+      costCell(u.speechUsd, rate),
+      costCell(u.aiUsd, rate),
+      costCell(u.totalUsd, rate),
     ]),
   );
   const wrap = el("div", undefined, "table-wrap");
@@ -93,9 +124,8 @@ function render(d: AdminPrompts): void {
   const users = byUser(d.prompts);
   $<HTMLElement>("total-users").textContent = d.totalUsers.toLocaleString("en-IN");
   $<HTMLElement>("users-with-prompts").textContent = users.length.toLocaleString("en-IN");
-  const list = $<HTMLDivElement>("breakdown");
-  if (!users.length) list.replaceChildren(el("p", "No prompts yet.", "hint"));
-  else list.replaceChildren(...users.map((u) => userTable(u, d.inrPerUsd)));
+  renderSummary(users, d.inrPerUsd);
+  $<HTMLDivElement>("breakdown").replaceChildren(...users.map((u) => userTable(u, d.inrPerUsd)));
 }
 
 async function load(): Promise<void> {
