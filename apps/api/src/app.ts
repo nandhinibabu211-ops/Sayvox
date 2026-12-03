@@ -35,7 +35,7 @@ export interface BuildAppOptions {
   usage?: UsageDeps;
   /** /v1/billing/* (checkout and cancel need `auth`; the webhook is public, signed). */
   billing?: BillingDeps;
-  /** GET /v1/admin/usage; requires `auth` and an admin email. */
+  /** GET /v1/admin/prompts; requires `auth` and an admin email. */
   admin?: AdminDeps;
   /** WebSocket /v1/stream: metered Scribe proxy (audit SEC-03); auth is the session ticket. */
   stream?: StreamDeps;
