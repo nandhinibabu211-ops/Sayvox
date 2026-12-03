@@ -1,16 +1,8 @@
-import { initializeApp } from "firebase/app";
-import {
-  browserLocalPersistence,
-  indexedDBLocalPersistence,
-  initializeAuth,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signOut,
-  type User,
-} from "firebase/auth";
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { apiErrorMessage, ApiFailure } from "./appMessages";
 import { authErrorMessage } from "./authMessages";
 import { webConfig } from "./config";
+import { resetPassword, webAuth } from "./webAuth";
 import {
   costPerPrompt,
   formatInr,
@@ -37,14 +29,7 @@ showPassword.addEventListener("change", () => {
 });
 
 const config = webConfig();
-const auth = initializeAuth(
-  initializeApp({
-    apiKey: config.apiKey,
-    authDomain: config.authDomain,
-    projectId: "sayvox-app-2026",
-  }),
-  { persistence: [indexedDBLocalPersistence, browserLocalPersistence] },
-);
+const auth = webAuth(config);
 
 const status = $<HTMLParagraphElement>("status");
 const daysSelect = $<HTMLSelectElement>("days");
@@ -296,6 +281,11 @@ $<HTMLFormElement>("signin-form").addEventListener("submit", (e) => {
     })
     .catch((err: unknown) => show(authErrorMessage((err as { code?: string }).code), true));
 });
+
+$<HTMLButtonElement>("reset").addEventListener(
+  "click",
+  () => void resetPassword(auth, $<HTMLInputElement>("email").value.trim(), show),
+);
 
 $<HTMLButtonElement>("signout").addEventListener("click", () => {
   void signOut(auth).finally(() => {

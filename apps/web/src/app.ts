@@ -14,19 +14,11 @@ import {
   type SettingsResponse,
   type UsageResponse,
 } from "@sayvox/shared";
-import { initializeApp } from "firebase/app";
-import {
-  browserLocalPersistence,
-  indexedDBLocalPersistence,
-  initializeAuth,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signOut,
-  type User,
-} from "firebase/auth";
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { CAPTURE_WORKLET, Resampler, toPcm16 } from "./audio";
 import { authErrorMessage } from "./authMessages";
 import { webConfig } from "./config";
+import { resetPassword, webAuth } from "./webAuth";
 import { apiErrorMessage, ApiFailure } from "./appMessages";
 import { isEmbedded, micPermission, showMicDialog } from "./micDialog";
 
@@ -37,14 +29,7 @@ import { isEmbedded, micPermission, showMicDialog } from "./micDialog";
  * sign-in (owner, 2026-12-03: stay signed in until Sign out), never audio or text.
  */
 const config = webConfig();
-const firebase = initializeApp({
-  apiKey: config.apiKey,
-  authDomain: config.authDomain,
-  projectId: "sayvox-app-2026",
-});
-const auth = initializeAuth(firebase, {
-  persistence: [indexedDBLocalPersistence, browserLocalPersistence],
-});
+const auth = webAuth(config);
 const TARGET_APP = "web:sayvox";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -114,6 +99,15 @@ $<HTMLFormElement>("signin-form").addEventListener("submit", (e) => {
   signInWithEmailAndPassword(auth, email, password)
     .then((cred) => signedIn(cred.user))
     .catch((err: unknown) => show(authErrorMessage((err as { code?: string }).code), true));
+});
+
+$<HTMLButtonElement>("reset").addEventListener(
+  "click",
+  () => void resetPassword(auth, $<HTMLInputElement>("email").value.trim(), show),
+);
+const showPassword = $<HTMLInputElement>("show-password");
+showPassword.addEventListener("change", () => {
+  $<HTMLInputElement>("password").type = showPassword.checked ? "text" : "password";
 });
 
 $<HTMLButtonElement>("signout").addEventListener("click", () => {
