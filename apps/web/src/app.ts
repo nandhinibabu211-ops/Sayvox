@@ -16,8 +16,10 @@ import {
 } from "@sayvox/shared";
 import { initializeApp } from "firebase/app";
 import {
+  browserLocalPersistence,
+  indexedDBLocalPersistence,
   initializeAuth,
-  inMemoryPersistence,
+  onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut,
   type User,
@@ -31,8 +33,8 @@ import { isEmbedded, micPermission, showMicDialog } from "./micDialog";
 /**
  * Sayvox in the browser (app.html): sign in, hold to talk, get dictation / a structured
  * prompt / an email, copy it. Uses the same API as the desktop app: audio goes through the
- * metered /v1/stream proxy, quotas and rewrites are server-side. Nothing is stored in the
- * browser: auth is in memory (reload = sign in again) and audio is never kept.
+ * metered /v1/stream proxy, quotas and rewrites are server-side. The browser keeps only the
+ * sign-in (owner, 2026-12-03: stay signed in until Sign out), never audio or text.
  */
 const config = webConfig();
 const firebase = initializeApp({
@@ -40,7 +42,9 @@ const firebase = initializeApp({
   authDomain: config.authDomain,
   projectId: "sayvox-app-2026",
 });
-const auth = initializeAuth(firebase, { persistence: inMemoryPersistence });
+const auth = initializeAuth(firebase, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+});
 const TARGET_APP = "web:sayvox";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -87,20 +91,28 @@ function showApp(signedIn: boolean): void {
 
 if (!config.apiBaseUrl) show("This page isn't connected to a Sayvox server yet.", true);
 
+function signedIn(u: User): void {
+  if (user?.uid === u.uid) return; // the form and the saved sign-in can both report it
+  user = u;
+  showApp(true);
+  show("");
+  void refreshUsage();
+  void loadSettings();
+  void checkMicUpFront();
+}
+
+// Coming back later: the saved sign-in is restored here, no password needed.
+onAuthStateChanged(auth, (u) => {
+  if (u) signedIn(u);
+});
+
 $<HTMLFormElement>("signin-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const email = $<HTMLInputElement>("email").value.trim();
   const password = $<HTMLInputElement>("password").value;
   show("Signing in…");
   signInWithEmailAndPassword(auth, email, password)
-    .then((cred) => {
-      user = cred.user;
-      showApp(true);
-      show("");
-      void refreshUsage();
-      void loadSettings();
-      void checkMicUpFront();
-    })
+    .then((cred) => signedIn(cred.user))
     .catch((err: unknown) => show(authErrorMessage((err as { code?: string }).code), true));
 });
 

@@ -1,7 +1,9 @@
 import { initializeApp } from "firebase/app";
 import {
+  browserLocalPersistence,
+  indexedDBLocalPersistence,
   initializeAuth,
-  inMemoryPersistence,
+  onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut,
   type User,
@@ -23,7 +25,8 @@ import {
 
 /**
  * Admin page (admin.html): usage per user from GET /v1/admin/usage. The API decides who is
- * an admin (ADMIN_EMAILS); this page only shows what it returns. Sign-in lives in memory.
+ * an admin (ADMIN_EMAILS); this page only shows what it returns. The sign-in is kept in this
+ * browser until Sign out (owner, 2026-12-03), so coming back doesn't ask for the password.
  */
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -40,7 +43,7 @@ const auth = initializeAuth(
     authDomain: config.authDomain,
     projectId: "sayvox-app-2026",
   }),
-  { persistence: inMemoryPersistence },
+  { persistence: [indexedDBLocalPersistence, browserLocalPersistence] },
 );
 
 const status = $<HTMLParagraphElement>("status");
@@ -265,6 +268,18 @@ function showAdmin(signedIn: boolean): void {
 
 if (!config.apiBaseUrl) show("This page isn't connected to a Sayvox server yet.", true);
 
+function signedIn(u: User): void {
+  if (user?.uid === u.uid) return; // the form and the saved sign-in can both report it
+  user = u;
+  showAdmin(true);
+  void load();
+}
+
+// Coming back later: the saved sign-in is restored here, no password needed.
+onAuthStateChanged(auth, (u) => {
+  if (u) signedIn(u);
+});
+
 $<HTMLFormElement>("signin-form").addEventListener("submit", (e) => {
   e.preventDefault();
   show("Signing in…");
@@ -274,12 +289,10 @@ $<HTMLFormElement>("signin-form").addEventListener("submit", (e) => {
     $<HTMLInputElement>("password").value,
   )
     .then((cred) => {
-      user = cred.user;
       $<HTMLInputElement>("password").value = "";
       $<HTMLInputElement>("password").type = "password";
       showPassword.checked = false;
-      showAdmin(true);
-      void load();
+      signedIn(cred.user);
     })
     .catch((err: unknown) => show(authErrorMessage((err as { code?: string }).code), true));
 });
