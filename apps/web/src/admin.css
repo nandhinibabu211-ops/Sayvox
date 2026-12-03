@@ -72,6 +72,12 @@ label.inline select {
   margin: 24px 0 8px;
 }
 
+.cost .usd {
+  display: block;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
 tfoot td {
   font-weight: 700;
   background: var(--card);

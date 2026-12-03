@@ -61,6 +61,8 @@ describe("promptCost", () => {
 
   it("adds the stored speech-to-text and AI costs", () => {
     expect(promptCost(rec(), price)).toMatchObject({
+      speechCostUsd: 0.0011,
+      aiCostUsd: 0.00018,
       costUsd: 0.00128,
       estimated: false,
     });
@@ -69,6 +71,8 @@ describe("promptCost", () => {
   it("works older prompts out from audio and tokens", () => {
     // 18 s at $0.22/h = $0.0011; 800 x 0.0000001 + 200 x 0.0000005 = $0.00018.
     expect(promptCost(rec({ sttCostUsd: null, llmCostUsd: null }), price)).toMatchObject({
+      speechCostUsd: 0.0011,
+      aiCostUsd: 0.00018,
       costUsd: 0.00128,
       estimated: true,
     });
@@ -77,7 +81,7 @@ describe("promptCost", () => {
   it("charges no AI cost to a prompt without a rewrite", () => {
     expect(
       promptCost(rec({ model: null, llmCostUsd: null, inputTokens: 0, outputTokens: 0 }), price),
-    ).toMatchObject({ costUsd: 0.0011, estimated: false });
+    ).toMatchObject({ aiCostUsd: 0, costUsd: 0.0011, estimated: false });
   });
 });
 
@@ -110,8 +114,22 @@ describe("GET /v1/admin/prompts", () => {
     expect(res.json()).toEqual({
       totalUsers: 7,
       prompts: [
-        { at: "2026-12-01T10:00:00.000Z", email: "a@x.com", costUsd: 0.00128, estimated: false },
-        { at: "2026-12-01T09:00:00.000Z", email: "a@x.com", costUsd: 0.00128, estimated: true },
+        {
+          at: "2026-12-01T10:00:00.000Z",
+          email: "a@x.com",
+          speechCostUsd: 0.0011,
+          aiCostUsd: 0.00018,
+          costUsd: 0.00128,
+          estimated: false,
+        },
+        {
+          at: "2026-12-01T09:00:00.000Z",
+          email: "a@x.com",
+          speechCostUsd: 0.0011,
+          aiCostUsd: 0.00018,
+          costUsd: 0.00128,
+          estimated: true,
+        },
       ],
       inrPerUsd: 90,
     });

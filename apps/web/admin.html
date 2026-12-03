@@ -46,9 +46,23 @@
             <div class="name">Users who submitted prompts</div>
           </div>
         </div>
+        <h2>Prompts per user</h2>
+        <div class="table-wrap">
+          <table id="summary">
+            <thead>
+              <tr>
+                <th scope="col">User</th>
+                <th scope="col" class="num">Prompts</th>
+                <th scope="col" class="num">Total cost</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
         <p class="hint">
-          Cost of a prompt = speech-to-text + AI rewrite. ≈ marks older prompts worked out at
-          today's prices.
+          Cost of a prompt = speech-to-text (audio seconds × rate) + AI rewrite (input tokens ×
+          input price + output tokens × output price), shown in ₹ with US$ below. ≈ marks older
+          prompts worked out at today's prices.
         </p>
         <div id="breakdown"></div>
       </section>

@@ -32,7 +32,11 @@ export interface AdminPromptRecord {
 export interface AdminPromptRow {
   at: string;
   email: string;
-  /** Speech-to-text + AI rewrite (US$). */
+  /** Speech-to-text: audio seconds x the speech-to-text rate (US$). */
+  speechCostUsd: number;
+  /** AI rewrite: input tokens x input price + output tokens x output price (US$). */
+  aiCostUsd: number;
+  /** speechCostUsd + aiCostUsd. */
   costUsd: number;
   /** True when worked out now from audio and tokens (older prompts), not stored. */
   estimated: boolean;
@@ -59,6 +63,8 @@ export function promptCost(r: AdminPromptRecord, price: ModelPrice | undefined):
   return {
     at: r.at,
     email: r.email,
+    speechCostUsd: round5(speech),
+    aiCostUsd: round5(ai),
     costUsd: round5(speech + ai),
     estimated: r.sttCostUsd === null || (r.model !== null && r.llmCostUsd === null),
   };
