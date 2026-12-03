@@ -56,17 +56,17 @@
               <tr>
                 <th data-key="email" scope="col">User</th>
                 <th data-key="plan" scope="col">Plan</th>
-                <th data-key="credits" scope="col" class="num">Credits left</th>
                 <th data-key="dictations" scope="col" class="num">Prompts</th>
+                <th data-key="perPromptInr" scope="col" class="num">Per prompt (₹)</th>
+                <th data-key="costInr" scope="col" class="num">Total cost (₹)</th>
+                <th data-key="perPromptUsd" scope="col" class="num">Per prompt (US$)</th>
+                <th data-key="costUsd" scope="col" class="num">Total cost (US$)</th>
+                <th data-key="credits" scope="col" class="num">Credits left</th>
                 <th data-key="aiRewrites" scope="col" class="num">AI rewrites</th>
                 <th data-key="speechChars" scope="col" class="num">Characters spoken</th>
                 <th data-key="resultChars" scope="col" class="num">Characters written</th>
                 <th data-key="tokens" scope="col" class="num">Tokens</th>
                 <th data-key="audioMinutes" scope="col" class="num">Minutes</th>
-                <th data-key="costUsd" scope="col" class="num">Cost (US$)</th>
-                <th data-key="costInr" scope="col" class="num">Cost (₹)</th>
-                <th data-key="perPromptUsd" scope="col" class="num">Per prompt (US$)</th>
-                <th data-key="perPromptInr" scope="col" class="num">Per prompt (₹)</th>
                 <th data-key="lastActive" scope="col">Last active</th>
               </tr>
             </thead>
@@ -76,8 +76,9 @@
         <p class="hint">
           Plan: Free trial (50 prompts once), Basic (₹500, 500 a month) or Unlimited (₹999). Credits
           left: pay-as-you-go prompts (₹1 each). Prompts: dictations that ended with text inserted.
-          Per prompt: cost divided by prompts (speech-to-text + AI). Tokens: AI input + output.
-          Click a column to sort. Sayvox stores counts only, never what anyone said.
+          Per prompt: what one prompt costs us (speech-to-text + AI); Total cost = prompts × per
+          prompt, e.g. 3 prompts × ₹20 = ₹60. Tokens: AI input + output. Click a column to sort.
+          Sayvox stores counts only, never what anyone said.
         </p>
 
         <h2>By day (UTC)</h2>

@@ -54,10 +54,11 @@ const fmt = (n: number) => n.toLocaleString("en-IN");
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
-function cell(text: string, cls?: string): HTMLTableCellElement {
+function cell(text: string, cls?: string, title?: string): HTMLTableCellElement {
   const td = document.createElement("td");
   td.textContent = text;
   if (cls) td.className = cls;
+  if (title) td.title = title;
   return td;
 }
 
@@ -66,15 +67,15 @@ function renderTotals(d: AdminUsage): void {
   const tiles: [string, string][] = [
     ["Active users", fmt(t.users)],
     ["Prompts", fmt(t.dictations)],
+    ["Cost per prompt (₹)", formatInr(costPerPrompt(t.costUsd, t.dictations), d.inrPerUsd)],
+    ["Total cost (₹)", formatInr(t.costUsd, d.inrPerUsd)],
+    ["Cost per prompt (US$)", formatUsd(costPerPrompt(t.costUsd, t.dictations))],
+    ["Total cost (US$)", formatUsd(t.costUsd)],
     ["AI rewrites", fmt(t.aiRewrites)],
     ["Characters spoken", fmt(t.speechChars)],
     ["Characters written", fmt(t.resultChars)],
     ["Tokens", fmt(t.inputTokens + t.outputTokens)],
     ["Audio minutes", fmt(t.audioMinutes)],
-    ["Cost (US$)", formatUsd(t.costUsd)],
-    ["Cost (₹)", formatInr(t.costUsd, d.inrPerUsd)],
-    ["Cost per prompt (US$)", formatUsd(costPerPrompt(t.costUsd, t.dictations))],
-    ["Cost per prompt (₹)", formatInr(costPerPrompt(t.costUsd, t.dictations), d.inrPerUsd)],
   ];
   $<HTMLDivElement>("totals").replaceChildren(
     ...tiles.map(([name, value]) => {
@@ -96,20 +97,28 @@ function renderUsers(d: AdminUsage): void {
   const body = $<HTMLTableElement>("users").tBodies[0]!;
   const rows = sortUsers(d.users, sort.key, sort.dir).map((u) => {
     const tr = document.createElement("tr");
+    const perPrompt = costPerPrompt(u.costUsd, u.dictations);
+    // Hover a total: "3 prompts × ₹20.00 = ₹60.00".
+    const math = (each: string, total: string) =>
+      u.dictations > 0 ? `${fmt(u.dictations)} prompts × ${each} = ${total}` : undefined;
     tr.append(
       cell(u.email),
       cell(u.plan),
-      cell(fmt(u.credits), "num"),
       cell(fmt(u.dictations), "num"),
+      cell(formatInr(perPrompt, d.inrPerUsd), "num"),
+      cell(
+        formatInr(u.costUsd, d.inrPerUsd),
+        "num",
+        math(formatInr(perPrompt, d.inrPerUsd), formatInr(u.costUsd, d.inrPerUsd)),
+      ),
+      cell(formatUsd(perPrompt), "num"),
+      cell(formatUsd(u.costUsd), "num", math(formatUsd(perPrompt), formatUsd(u.costUsd))),
+      cell(fmt(u.credits), "num"),
       cell(fmt(u.aiRewrites), "num"),
       cell(fmt(u.speechChars), "num"),
       cell(fmt(u.resultChars), "num"),
       cell(fmt(u.inputTokens + u.outputTokens), "num"),
       cell(fmt(u.audioMinutes), "num"),
-      cell(formatUsd(u.costUsd), "num"),
-      cell(formatInr(u.costUsd, d.inrPerUsd), "num"),
-      cell(formatUsd(costPerPrompt(u.costUsd, u.dictations)), "num"),
-      cell(formatInr(costPerPrompt(u.costUsd, u.dictations), d.inrPerUsd), "num"),
       cell(when(u.lastActive)),
     );
     return tr;
