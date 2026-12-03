@@ -268,6 +268,9 @@ describe("POST /v1/session/:id/end (T023)", () => {
     const [usage] = await pg.handle.db.select().from(usageDaily).where(eq(usageDaily.userId, uid));
     expect(usage!.audioSeconds).toBe("10.00");
     expect(Number(usage!.sttCostUsd)).toBeGreaterThan(0);
+    // The same cost is kept on the session, for the admin's per-prompt breakdown.
+    const [row] = await pg.handle.db.select().from(sessions).where(eq(sessions.id, sessionId));
+    expect(row!.sttCostUsd).toBe(usage!.sttCostUsd);
     await a.close();
   });
 

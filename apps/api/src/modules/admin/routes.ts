@@ -4,6 +4,8 @@ import { z } from "zod";
 import type { Db } from "../../lib/db/client";
 import { ApiError } from "../../plugins/errors";
 import { requireUser } from "../auth/plugin";
+import { llmCostUsd, type ModelPrice } from "../config/validateSlugs";
+import { sttCostUsd } from "../limits/policy";
 
 /**
  * GET /v1/admin/usage: usage per user for the owner's admin page (apps/web/admin.html).
@@ -56,6 +58,80 @@ export interface AdminUsageResponse {
   rateDate: string | null;
 }
 
+/** One dictation as stored (counts and costs only), for the per-prompt breakdown. */
+export interface AdminPromptRecord {
+  at: string;
+  email: string;
+  mode: string | null;
+  model: string | null;
+  audioSeconds: number;
+  keytermsUsed: boolean;
+  inputTokens: number;
+  outputTokens: number;
+  /** Stored costs (US$); null on dictations from before they were stored per prompt. */
+  sttCostUsd: number | null;
+  llmCostUsd: number | null;
+}
+
+export interface AdminPromptRow {
+  at: string;
+  email: string;
+  mode: string | null;
+  model: string | null;
+  audioSeconds: number;
+  inputTokens: number;
+  outputTokens: number;
+  /** Speech-to-text cost (US$). */
+  speechCostUsd: number;
+  /** AI rewrite cost (US$): input tokens x input price + output tokens x output price. */
+  aiCostUsd: number;
+  /** speechCostUsd + aiCostUsd. */
+  costUsd: number;
+  /** True when worked out now from audio and tokens (older dictations), not stored. */
+  estimated: boolean;
+}
+
+export interface AdminPromptsResponse {
+  days: number;
+  since: string;
+  /** The user filter, or null for everyone. */
+  email: string | null;
+  /** Newest first, at most PROMPT_LIMIT. */
+  prompts: AdminPromptRow[];
+  /** All prompts in the period (may be more than listed). */
+  count: number;
+  /** Sum of the listed prompts' costs (US$). */
+  totalUsd: number;
+  inrPerUsd: number | null;
+  rateDate: string | null;
+}
+
+export const PROMPT_LIMIT = 1000;
+
+const round5 = (n: number) => Math.round(n * 100_000) / 100_000;
+
+/**
+ * One prompt's cost: the stored numbers when present, else worked out from its audio
+ * (speech-to-text rate) and tokens (the model's current OpenRouter price).
+ */
+export function promptCost(r: AdminPromptRecord, price: ModelPrice | undefined): AdminPromptRow {
+  const speech = r.sttCostUsd ?? sttCostUsd(r.audioSeconds, r.keytermsUsed);
+  const ai = r.llmCostUsd ?? (r.model ? llmCostUsd(price, r.inputTokens, r.outputTokens) : 0);
+  return {
+    at: r.at,
+    email: r.email,
+    mode: r.mode,
+    model: r.model,
+    audioSeconds: r.audioSeconds,
+    inputTokens: r.inputTokens,
+    outputTokens: r.outputTokens,
+    speechCostUsd: round5(speech),
+    aiCostUsd: round5(ai),
+    costUsd: round5(speech + ai),
+    estimated: r.sttCostUsd === null || (r.model !== null && r.llmCostUsd === null),
+  };
+}
+
 export interface UsdInrRate {
   inrPerUsd: number;
   date: string;
@@ -63,6 +139,12 @@ export interface UsdInrRate {
 
 export interface AdminReport {
   usage(since: Date): Promise<Pick<AdminUsageResponse, "users" | "daily">>;
+  /** Finished dictations since `since`, newest first, at most `limit`; plus the full count. */
+  prompts(
+    since: Date,
+    email: string | null,
+    limit: number,
+  ): Promise<{ prompts: AdminPromptRecord[]; count: number }>;
 }
 
 export interface AdminDeps {
@@ -71,6 +153,8 @@ export interface AdminDeps {
   report: AdminReport;
   /** USD→INR rate; null when unavailable (the page then shows dollars only). */
   usdInr?: () => Promise<UsdInrRate | null>;
+  /** OpenRouter prices per model, for older prompts without a stored AI cost. */
+  prices?: () => Map<string, ModelPrice>;
   now?: () => Date;
 }
 
@@ -104,6 +188,9 @@ export function createUsdInrRate(
 }
 
 const Query = z.object({ days: z.coerce.number().int().min(1).max(365).default(30) });
+const PromptsQuery = Query.extend({
+  email: z.string().trim().toLowerCase().max(320).optional(),
+});
 
 const num = (v: unknown) => (v === null || v === undefined ? 0 : Number(v));
 
@@ -172,6 +259,37 @@ export function createDbAdminReport(db: Db): AdminReport {
           .filter((d) => d.dictations > 0),
       };
     },
+    async prompts(since, email, limit) {
+      const where = sql`s.status IN ('completed', 'raw_fallback')
+        AND s.started_at >= ${since.toISOString()}
+        ${email ? sql`AND lower(u.email) = ${email}` : sql``}`;
+      const [rows, total] = await Promise.all([
+        db.execute(sql`
+          SELECT s.started_at, u.email, s.mode, s.model_used, s.audio_seconds, s.keyterms_used,
+            s.input_tokens, s.output_tokens, s.stt_cost_usd, s.llm_cost_usd
+          FROM sessions s JOIN users u ON u.id = s.user_id
+          WHERE ${where}
+          ORDER BY s.started_at DESC LIMIT ${limit}`),
+        db.execute(sql`
+          SELECT count(*) AS n FROM sessions s JOIN users u ON u.id = s.user_id WHERE ${where}`),
+      ]);
+      const orNull = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+      return {
+        count: num(total.rows[0]?.["n"]),
+        prompts: rows.rows.map((r) => ({
+          at: new Date(String(r["started_at"])).toISOString(),
+          email: String(r["email"]),
+          mode: r["mode"] ? String(r["mode"]) : null,
+          model: r["model_used"] ? String(r["model_used"]) : null,
+          audioSeconds: num(r["audio_seconds"]),
+          keytermsUsed: r["keyterms_used"] === true,
+          inputTokens: num(r["input_tokens"]),
+          outputTokens: num(r["output_tokens"]),
+          sttCostUsd: orNull(r["stt_cost_usd"]),
+          llmCostUsd: orNull(r["llm_cost_usd"]),
+        })),
+      };
+    },
   };
 }
 
@@ -179,17 +297,43 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
   const admins = new Set(deps.adminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const now = deps.now ?? (() => new Date());
 
-  app.get("/v1/admin/usage", async (req, reply): Promise<AdminUsageResponse> => {
+  const requireAdmin = (req: Parameters<typeof requireUser>[0]) => {
     const user = requireUser(req);
     if (!admins.has(user.email.toLowerCase())) {
       throw new ApiError("FORBIDDEN", "This account isn't an admin");
     }
+  };
+  const rate = () => (deps.usdInr ? deps.usdInr().catch(() => null) : Promise.resolve(null));
+
+  // GET /v1/admin/prompts: each prompt's cost (speech-to-text + AI), newest first.
+  app.get("/v1/admin/prompts", async (req, reply): Promise<AdminPromptsResponse> => {
+    requireAdmin(req);
+    const { days, email } = PromptsQuery.parse(req.query);
+    const since = new Date(now().getTime() - days * 86_400_000);
+    const [{ prompts, count }, fx] = await Promise.all([
+      deps.report.prompts(since, email || null, PROMPT_LIMIT),
+      rate(),
+    ]);
+    const prices = deps.prices?.() ?? new Map<string, ModelPrice>();
+    const rows = prompts.map((p) => promptCost(p, p.model ? prices.get(p.model) : undefined));
+    void reply.header("cache-control", "no-store");
+    return {
+      days,
+      since: since.toISOString(),
+      email: email || null,
+      prompts: rows,
+      count,
+      totalUsd: round5(rows.reduce((n, p) => n + p.costUsd, 0)),
+      inrPerUsd: fx?.inrPerUsd ?? null,
+      rateDate: fx?.date ?? null,
+    };
+  });
+
+  app.get("/v1/admin/usage", async (req, reply): Promise<AdminUsageResponse> => {
+    requireAdmin(req);
     const { days } = Query.parse(req.query);
     const since = new Date(now().getTime() - days * 86_400_000);
-    const [{ users, daily }, rate] = await Promise.all([
-      deps.report.usage(since),
-      deps.usdInr ? deps.usdInr().catch(() => null) : Promise.resolve(null),
-    ]);
+    const [{ users, daily }, fx] = await Promise.all([deps.report.usage(since), rate()]);
     void reply.header("cache-control", "no-store");
     const sum = (k: keyof Omit<AdminUserRow, "email" | "plan" | "credits" | "lastActive">) =>
       Math.round(users.reduce((n, u) => n + u[k], 0) * 10_000) / 10_000;
@@ -209,8 +353,8 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminDeps): void
       },
       users,
       daily,
-      inrPerUsd: rate?.inrPerUsd ?? null,
-      rateDate: rate?.date ?? null,
+      inrPerUsd: fx?.inrPerUsd ?? null,
+      rateDate: fx?.date ?? null,
     };
   });
 }

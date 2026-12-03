@@ -114,3 +114,37 @@ th[aria-sort="descending"]::after {
   text-align: center;
   opacity: 0.7;
 }
+
+.summary {
+  font-weight: 600;
+  margin: 8px 0;
+}
+
+#users tbody tr[data-email] {
+  cursor: pointer;
+}
+
+/* Keep admin tables as tables on phones (legal.css stacks cells there); they scroll sideways. */
+@media (max-width: 560px) {
+  .table-wrap table {
+    display: table;
+  }
+  .table-wrap thead {
+    display: table-header-group;
+  }
+  .table-wrap tbody {
+    display: table-row-group;
+  }
+  .table-wrap tr {
+    display: table-row;
+  }
+  .table-wrap th,
+  .table-wrap td {
+    display: table-cell;
+  }
+  .table-wrap td:first-child {
+    font-weight: inherit;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 8px;
+  }
+}

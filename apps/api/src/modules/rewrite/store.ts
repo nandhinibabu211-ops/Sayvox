@@ -76,6 +76,7 @@ export function createDbRewriteStore(db: Db): RewriteStore {
             resultChars: r.resultChars,
             ttftMs: r.ttftMs,
             totalMs: r.totalMs,
+            llmCostUsd: r.llmCostUsd.toFixed(5),
           })
           .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId)));
         if (r.llmCostUsd > 0) {

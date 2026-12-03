@@ -31,12 +31,14 @@ export type ChargeAudio = (c: ChargeInput) => Promise<void>;
 export function createAudioCharger(db: Db, redis: Redis): ChargeAudio {
   return async ({ userId, sessionId, seconds, keytermsUsed, at, costUsd, speechChars }) => {
     const s = Math.round(Math.max(0, seconds) * 100) / 100;
+    const stt = s > 0 ? (costUsd ?? sttCostUsd(s, keytermsUsed)) : 0;
     const charged = await db.transaction(async (tx) => {
       const updated = await tx
         .update(sessions)
         .set({
           audioSeconds: s.toFixed(2),
           meteredAt: at,
+          sttCostUsd: stt.toFixed(5),
           ...(speechChars !== undefined ? { speechChars } : {}),
         })
         .where(
@@ -61,7 +63,7 @@ export function createAudioCharger(db: Db, redis: Redis): ChargeAudio {
             userId,
             day: at.toISOString().slice(0, 10),
             audioSeconds: s.toFixed(2),
-            sttCostUsd: (costUsd ?? sttCostUsd(s, keytermsUsed)).toFixed(5),
+            sttCostUsd: stt.toFixed(5),
           })
           .onConflictDoUpdate({
             target: [usageDaily.userId, usageDaily.day],
