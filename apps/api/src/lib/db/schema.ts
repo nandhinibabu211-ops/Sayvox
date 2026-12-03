@@ -175,6 +175,10 @@ export const sessions = pgTable(
     resultChars: integer("result_chars"),
     inputTokens: integer("input_tokens"),
     outputTokens: integer("output_tokens"),
+    /** What this dictation's speech-to-text cost us (US$). Null on rows from before 0008. */
+    sttCostUsd: numeric("stt_cost_usd", { precision: 10, scale: 5 }),
+    /** What this dictation's AI rewrite cost us (US$, tokens x model price). Null before 0008. */
+    llmCostUsd: numeric("llm_cost_usd", { precision: 10, scale: 5 }),
     ttftMs: integer("ttft_ms"),
     totalMs: integer("total_ms"),
     sttCommitMs: integer("stt_commit_ms"),

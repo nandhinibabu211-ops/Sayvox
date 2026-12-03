@@ -57,6 +57,13 @@
       "when": 1796196792672,
       "tag": "0007_plans_credits",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796276395052,
+      "tag": "0008_prompt_costs",
+      "breakpoints": true
     }
   ]
 }

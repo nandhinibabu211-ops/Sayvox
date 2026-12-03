@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sessions, usageDaily, users } from "../../src/lib/db/schema";
-import { createDbAdminReport } from "../../src/modules/admin/routes";
+import { createDbAdminReport, promptCost } from "../../src/modules/admin/routes";
 import { startPostgres, type PgFixture } from "./helpers";
 
 let pg: PgFixture;
@@ -36,6 +36,8 @@ describe("admin usage report (Postgres)", () => {
         resultChars: 300,
         inputTokens: 1_000,
         outputTokens: 150,
+        sttCostUsd: "0.00300",
+        llmCostUsd: "0.00200",
       },
       {
         userId: a!.id,
@@ -104,5 +106,29 @@ describe("admin usage report (Postgres)", () => {
         outputTokens: 0,
       },
     ]);
+
+    // Per prompt: finished dictations only, newest first, filtered by user.
+    const report = createDbAdminReport(db);
+    const since = new Date("2026-11-01T00:00:00Z");
+    const all = await report.prompts(since, null, 1000);
+    expect(all.count).toBe(3);
+    expect(all.prompts.map((p) => p.at)).toEqual([
+      "2026-12-01T10:00:00.000Z",
+      "2026-12-01T09:00:00.000Z",
+      "2026-11-30T08:00:00.000Z",
+    ]);
+    const mine = await report.prompts(since, "a@x.com", 1);
+    expect(mine.count).toBe(2);
+    expect(mine.prompts).toHaveLength(1);
+    const [, rewritten] = (await report.prompts(since, "a@x.com", 10)).prompts;
+    expect(rewritten).toMatchObject({
+      model: "google/gemini-3.6-flash",
+      audioSeconds: 30,
+      inputTokens: 1_000,
+      outputTokens: 150,
+      sttCostUsd: 0.003,
+      llmCostUsd: 0.002,
+    });
+    expect(promptCost(rewritten!, undefined).costUsd).toBe(0.005);
   });
 });

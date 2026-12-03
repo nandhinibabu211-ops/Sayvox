@@ -13,7 +13,10 @@ import {
   costPerPrompt,
   formatInr,
   formatUsd,
+  promptSummary,
   sortUsers,
+  withRunningTotals,
+  type AdminPrompts,
   type AdminUsage,
   type SortKey,
 } from "./adminData";
@@ -42,6 +45,7 @@ const auth = initializeAuth(
 
 const status = $<HTMLParagraphElement>("status");
 const daysSelect = $<HTMLSelectElement>("days");
+const promptUser = $<HTMLSelectElement>("prompt-user");
 let user: User | null = null;
 let data: AdminUsage | null = null;
 let sort: { key: SortKey; dir: 1 | -1 } = { key: "dictations", dir: -1 };
@@ -97,6 +101,8 @@ function renderUsers(d: AdminUsage): void {
   const body = $<HTMLTableElement>("users").tBodies[0]!;
   const rows = sortUsers(d.users, sort.key, sort.dir).map((u) => {
     const tr = document.createElement("tr");
+    tr.dataset["email"] = u.email;
+    tr.title = `Show ${u.email}'s prompts`;
     const perPrompt = costPerPrompt(u.costUsd, u.dictations);
     // Hover a total: "3 prompts × ₹20.00 = ₹60.00".
     const math = (each: string, total: string) =>
@@ -156,23 +162,83 @@ function renderDaily(d: AdminUsage): void {
   $<HTMLTableElement>("daily").tBodies[0]!.replaceChildren(...rows);
 }
 
+function renderUserFilter(d: AdminUsage): void {
+  const keep = promptUser.value;
+  const options = d.users.map((u) => new Option(u.email, u.email));
+  promptUser.replaceChildren(new Option("All users", ""), ...options);
+  promptUser.value = d.users.some((u) => u.email === keep) ? keep : "";
+}
+
+function renderPrompts(d: AdminPrompts): void {
+  const rate = d.inrPerUsd;
+  const approx = (p: { estimated: boolean }, text: string) => (p.estimated ? `≈ ${text}` : text);
+  const rows = withRunningTotals(d.prompts).map((p) => {
+    const tr = document.createElement("tr");
+    tr.append(
+      cell(fmt(p.n), "num"),
+      cell(when(p.at)),
+      cell(p.email),
+      cell(p.mode ?? "—"),
+      cell(p.model ?? "None (raw text)"),
+      cell(fmt(p.audioSeconds), "num"),
+      cell(fmt(p.inputTokens), "num"),
+      cell(fmt(p.outputTokens), "num"),
+      cell(approx(p, formatUsd(p.speechCostUsd)), "num"),
+      cell(approx(p, formatUsd(p.aiCostUsd)), "num"),
+      cell(approx(p, formatUsd(p.costUsd)), "num"),
+      cell(approx(p, formatInr(p.costUsd, rate)), "num"),
+      cell(formatInr(p.runningUsd, rate), "num", `${fmt(p.n)} prompts so far`),
+      cell(formatUsd(p.runningUsd), "num"),
+    );
+    return tr;
+  });
+  if (!rows.length) rows.push(emptyRow(14, "No prompts in this period."));
+  $<HTMLTableElement>("prompts").tBodies[0]!.replaceChildren(...rows);
+  $<HTMLParagraphElement>("prompt-summary").textContent = promptSummary(d);
+}
+
+async function getJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${config.apiBaseUrl}${path}`, {
+    headers: { authorization: `Bearer ${await user!.getIdToken()}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as {
+      error?: { code?: string; message?: string };
+    } | null;
+    throw new ApiFailure(res.status, body?.error?.code, body?.error?.message);
+  }
+  return (await res.json()) as T;
+}
+
+const promptsPath = () =>
+  `/v1/admin/prompts?days=${daysSelect.value}` +
+  (promptUser.value ? `&email=${encodeURIComponent(promptUser.value)}` : "");
+
+async function loadPrompts(): Promise<void> {
+  if (!user) return;
+  show("Loading…");
+  try {
+    renderPrompts(await getJson<AdminPrompts>(promptsPath()));
+    show("");
+  } catch (err) {
+    show(apiErrorMessage(err), true);
+  }
+}
+
 async function load(): Promise<void> {
   if (!user) return;
   show("Loading…");
   try {
-    const res = await fetch(`${config.apiBaseUrl}/v1/admin/usage?days=${daysSelect.value}`, {
-      headers: { authorization: `Bearer ${await user.getIdToken()}` },
-      cache: "no-store",
-    });
-    if (!res.ok) {
-      const body = (await res.json().catch(() => null)) as {
-        error?: { code?: string; message?: string };
-      } | null;
-      throw new ApiFailure(res.status, body?.error?.code, body?.error?.message);
-    }
-    data = (await res.json()) as AdminUsage;
+    const [usage, prompts] = await Promise.all([
+      getJson<AdminUsage>(`/v1/admin/usage?days=${daysSelect.value}`),
+      getJson<AdminPrompts>(promptsPath()),
+    ]);
+    data = usage;
     renderTotals(data);
     renderUsers(data);
+    renderUserFilter(data);
+    renderPrompts(prompts);
     renderDaily(data);
     $<HTMLSpanElement>("updated").textContent = `Updated ${when(new Date().toISOString())}`;
     $<HTMLSpanElement>("rate").textContent =
@@ -228,6 +294,13 @@ $<HTMLButtonElement>("signout").addEventListener("click", () => {
 });
 
 daysSelect.addEventListener("change", () => void load());
+promptUser.addEventListener("change", () => void loadPrompts());
+$<HTMLTableElement>("users").tBodies[0]!.addEventListener("click", (e) => {
+  const email = (e.target as HTMLElement).closest<HTMLElement>("tr[data-email]")?.dataset["email"];
+  if (!email) return;
+  promptUser.value = email;
+  void loadPrompts().then(() => $<HTMLElement>("prompts").scrollIntoView({ block: "start" }));
+});
 $<HTMLButtonElement>("refresh").addEventListener("click", () => void load());
 
 for (const th of $<HTMLTableElement>("users").querySelectorAll<HTMLElement>("th[data-key]")) {

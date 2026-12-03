@@ -3,7 +3,9 @@ import { buildApp } from "../../src/app";
 import { createLogger } from "../../src/lib/logger";
 import {
   createUsdInrRate,
+  promptCost,
   type AdminDeps,
+  type AdminPromptRecord,
   type AdminReport,
   type AdminUserRow,
 } from "../../src/modules/admin/routes";
@@ -28,6 +30,7 @@ function makeApp(
   report: AdminReport,
   adminEmails = ["Owner@Example.com"],
   usdInr?: AdminDeps["usdInr"],
+  extra: Partial<AdminDeps> = {},
 ) {
   return buildApp({
     logger: createLogger({ level: "silent" }),
@@ -46,14 +49,20 @@ function makeApp(
       report,
       now: () => new Date("2026-12-02T00:00:00Z"),
       ...(usdInr ? { usdInr } : {}),
+      ...extra,
     },
   });
 }
 
-const get = (app: ReturnType<typeof makeApp>, who: string | null, query = "") =>
+const get = (
+  app: ReturnType<typeof makeApp>,
+  who: string | null,
+  query = "",
+  path = "/v1/admin/usage",
+) =>
   app.inject({
     method: "GET",
-    url: `/v1/admin/usage${query}`,
+    url: `${path}${query}`,
     headers: who ? { authorization: `Bearer ${who}` } : {},
   });
 
@@ -72,6 +81,7 @@ describe("GET /v1/admin/usage", () => {
         },
       ],
     })),
+    prompts: vi.fn(async () => ({ prompts: [], count: 0 })),
   };
 
   it("is only for admin emails (case-insensitive) and signed-in users", async () => {
@@ -126,6 +136,92 @@ describe("GET /v1/admin/usage", () => {
     const res = await get(failing, "owner");
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ inrPerUsd: null, rateDate: null });
+  });
+});
+
+const rec = (over: Partial<AdminPromptRecord> = {}): AdminPromptRecord => ({
+  at: "2026-12-01T10:00:00.000Z",
+  email: "a@x.com",
+  mode: "prompt",
+  model: "google/gemini-3.6-flash",
+  audioSeconds: 18,
+  keytermsUsed: false,
+  inputTokens: 800,
+  outputTokens: 200,
+  sttCostUsd: 0.0011,
+  llmCostUsd: 0.00018,
+  ...over,
+});
+
+describe("promptCost", () => {
+  const price = { prompt: 0.0000001, completion: 0.0000005 };
+
+  it("adds the stored speech-to-text and AI costs", () => {
+    expect(promptCost(rec(), price)).toMatchObject({
+      speechCostUsd: 0.0011,
+      aiCostUsd: 0.00018,
+      costUsd: 0.00128,
+      estimated: false,
+    });
+  });
+
+  it("works older prompts out from audio and tokens", () => {
+    // 18 s at $0.22/h = $0.0011; 800 x 0.0000001 + 200 x 0.0000005 = $0.00018.
+    expect(promptCost(rec({ sttCostUsd: null, llmCostUsd: null }), price)).toMatchObject({
+      speechCostUsd: 0.0011,
+      aiCostUsd: 0.00018,
+      costUsd: 0.00128,
+      estimated: true,
+    });
+  });
+
+  it("charges no AI cost to a prompt without a rewrite", () => {
+    expect(
+      promptCost(rec({ model: null, llmCostUsd: null, inputTokens: 0, outputTokens: 0 }), price),
+    ).toMatchObject({ aiCostUsd: 0, costUsd: 0.0011, estimated: false });
+  });
+});
+
+describe("GET /v1/admin/prompts", () => {
+  const path = "/v1/admin/prompts";
+  const report = {
+    usage: vi.fn(async () => ({ users: [], daily: [] })),
+    prompts: vi.fn(async () => ({
+      prompts: [rec(), rec({ at: "2026-12-01T09:00:00.000Z", sttCostUsd: null, llmCostUsd: null })],
+      count: 2,
+    })),
+  };
+  const prices = () => new Map([["google/gemini-3.6-flash", { prompt: 1e-7, completion: 5e-7 }]]);
+
+  it("is only for admins", async () => {
+    const app = makeApp(report);
+    expect((await get(app, null, "", path)).statusCode).toBe(401);
+    expect((await get(app, "someone", "", path)).statusCode).toBe(403);
+    expect(report.prompts).not.toHaveBeenCalled();
+  });
+
+  it("lists each prompt's cost and the total, filtered by user", async () => {
+    const app = makeApp(report, undefined, async () => ({ inrPerUsd: 90, date: "2026-12-01" }), {
+      prices,
+    });
+    const res = await get(app, "owner", "?days=7&email=%20A@X.com", path);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["cache-control"]).toBe("no-store");
+    expect(report.prompts).toHaveBeenLastCalledWith(
+      new Date("2026-11-25T00:00:00Z"),
+      "a@x.com",
+      1000,
+    );
+    const body = res.json();
+    expect(body).toMatchObject({ days: 7, email: "a@x.com", count: 2, inrPerUsd: 90 });
+    expect(body.prompts.map((p: { costUsd: number }) => p.costUsd)).toEqual([0.00128, 0.00128]);
+    expect(body.prompts[1].estimated).toBe(true);
+    expect(body.totalUsd).toBe(0.00256);
+  });
+
+  it("lists everyone without a user filter", async () => {
+    await get(makeApp(report), "owner", "", path);
+    expect(report.prompts).toHaveBeenLastCalledWith(expect.any(Date), null, 1000);
   });
 });
 

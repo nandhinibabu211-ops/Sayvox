@@ -169,6 +169,7 @@ const app = buildApp({
     adminEmails: env.ADMIN_EMAILS.split(","),
     report: createDbAdminReport(database.db),
     usdInr: createUsdInrRate(),
+    prices: () => prices,
   },
   stream: {
     takeTicket: (ticket) => takeTicket(redis, ticket),

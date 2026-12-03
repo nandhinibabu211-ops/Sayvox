@@ -81,6 +81,47 @@
           Sayvox stores counts only, never what anyone said.
         </p>
 
+        <h2>Prompts and their cost</h2>
+        <div class="row">
+          <label class="inline"
+            >User
+            <select id="prompt-user">
+              <option value="">All users</option>
+            </select>
+          </label>
+        </div>
+        <p id="prompt-summary" class="summary"></p>
+        <div class="table-wrap">
+          <table id="prompts">
+            <thead>
+              <tr>
+                <th scope="col" class="num">#</th>
+                <th scope="col">Time</th>
+                <th scope="col">User</th>
+                <th scope="col">Mode</th>
+                <th scope="col">AI model</th>
+                <th scope="col" class="num">Audio (s)</th>
+                <th scope="col" class="num">Tokens in</th>
+                <th scope="col" class="num">Tokens out</th>
+                <th scope="col" class="num">Speech-to-text (US$)</th>
+                <th scope="col" class="num">AI (US$)</th>
+                <th scope="col" class="num">Cost (US$)</th>
+                <th scope="col" class="num">Cost (₹)</th>
+                <th scope="col" class="num">Total so far (₹)</th>
+                <th scope="col" class="num">Total so far (US$)</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="hint">
+          Each prompt's cost = speech-to-text (audio seconds × rate) + AI (input tokens × input
+          price + output tokens × output price). # counts prompts from the oldest in the period, and
+          Total so far adds them up, e.g. prompt 1 = ₹20, prompts 1 to 5 = ₹100. ≈ marks older
+          prompts worked out from their audio and tokens at today's prices. Click a user above to
+          see only theirs.
+        </p>
+
         <h2>By day (UTC)</h2>
         <div class="table-wrap">
           <table id="daily">
