@@ -1,0 +1,33 @@
+/*
+ * Sayvox colour and type tokens, shared by the website, the browser app (/app) and the
+ * desktop app window, so all of them look the same in light and dark.
+ */
+:root {
+  --bg: #f6f6f8;
+  --card: #ffffff;
+  --fg: #1a1a1f;
+  --muted: #5c5c66;
+  --accent: #4f46e5;
+  --line: #e4e4ea;
+  --danger: #c62828;
+  --warn-bg: #fff4e0;
+  --warn-fg: #7a4b00;
+  --radius: 12px;
+  --radius-sm: 8px;
+  color-scheme: light dark;
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121215;
+    --card: #1b1b1f;
+    --fg: #f2f2f5;
+    --muted: #a3a3ad;
+    --accent: #8b85ff;
+    --line: #34343c;
+    --danger: #ff8a80;
+    --warn-bg: #3a2a0c;
+    --warn-fg: #ffd18a;
+  }
+}

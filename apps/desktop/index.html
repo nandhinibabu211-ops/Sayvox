@@ -17,7 +17,7 @@
       aria-describedby="gate-text"
       hidden
     >
-      <div class="gate-card">
+      <div class="gate-card panel">
         <h2 id="gate-title"></h2>
         <p id="gate-text"></p>
         <div class="row">
@@ -38,7 +38,7 @@
       aria-describedby="update-text"
       hidden
     >
-      <div class="gate-card">
+      <div class="gate-card panel">
         <h2 id="update-title">Update available</h2>
         <p id="update-text"></p>
         <div class="row">
@@ -48,15 +48,12 @@
         <p id="update-status" class="hint" aria-live="polite"></p>
       </div>
     </div>
-    <main id="signed-out" class="onboarding" hidden>
-      <h1>Sayvox</h1>
-      <p class="sub">
-        Hold <kbd>Ctrl</kbd> + <kbd>Shift</kbd>, speak, release. Your words appear where your cursor
-        is.
-      </p>
-      <section>
-        <h2>Sign in</h2>
-        <p>
+    <main id="signed-out" class="frame onboarding stack" hidden>
+      <header class="bar"><p class="brand">Sayvox</p></header>
+      <section id="intro" class="panel intro"></section>
+      <section class="panel">
+        <h1>Sign in to Sayvox</h1>
+        <p class="hint">
           Sign in once on this PC. A browser tab opens; come back here when it says you're done.
         </p>
         <button id="sign-in" type="button" class="primary">Sign in</button>
@@ -76,21 +73,23 @@
         <button id="sign-out" type="button" class="link signout">Sign out</button>
       </nav>
       <main class="content">
-        <section id="page-home" class="page">
+        <section id="page-home" class="page panel">
           <h2>Ready</h2>
           <p>Signed in as <strong id="email"></strong>.</p>
           <label class="try"
-            >Try it: click in this box, hold <kbd class="hotkey-label">Ctrl + Shift</kbd> and say
-            <em>"Schedule the demo for Friday"</em>.
+            ><span
+              >Try it: click in this box, hold <kbd class="hotkey-label">Ctrl + Shift</kbd> and say
+              <em>"Schedule the demo for Friday"</em>.</span
+            >
             <textarea id="try" rows="3"></textarea>
           </label>
         </section>
-        <section id="page-general" class="page" hidden></section>
-        <section id="page-modes" class="page" hidden></section>
-        <section id="page-preset" class="page" hidden></section>
-        <section id="page-dictionary" class="page" hidden></section>
-        <section id="page-usage" class="page" hidden></section>
-        <section id="page-privacy" class="page" hidden></section>
+        <section id="page-general" class="page panel" hidden></section>
+        <section id="page-modes" class="page panel" hidden></section>
+        <section id="page-preset" class="page panel" hidden></section>
+        <section id="page-dictionary" class="page panel" hidden></section>
+        <section id="page-usage" class="page panel" hidden></section>
+        <section id="page-privacy" class="page panel" hidden></section>
       </main>
     </div>
 

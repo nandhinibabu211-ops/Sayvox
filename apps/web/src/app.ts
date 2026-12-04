@@ -14,6 +14,7 @@ import {
   type SettingsResponse,
   type UsageResponse,
 } from "@sayvox/shared";
+import { renderIntro } from "@sayvox/ui";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { CAPTURE_WORKLET, Resampler, toPcm16 } from "./audio";
 import { authErrorMessage } from "./authMessages";
@@ -28,6 +29,9 @@ import { isEmbedded, micPermission, showMicDialog } from "./micDialog";
  * metered /v1/stream proxy, quotas and rewrites are server-side. The browser keeps only the
  * sign-in (owner, 2026-12-03: stay signed in until Sign out), never audio or text.
  */
+// First, so the introduction shows even if sign-in setup below fails.
+renderIntro(document.getElementById("intro") as HTMLElement, "web");
+
 const config = webConfig();
 const auth = webAuth(config);
 const TARGET_APP = "web:sayvox";

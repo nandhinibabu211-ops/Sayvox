@@ -1,28 +1,5 @@
-:root {
-  --bg: #f6f6f8;
-  --card: #ffffff;
-  --fg: #1a1a1f;
-  --muted: #5c5c66;
-  --accent: #4f46e5;
-  --line: #e4e4ea;
-  --warn-bg: #fff4e0;
-  --warn-fg: #7a4b00;
-  color-scheme: light dark;
-  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #121215;
-    --card: #1b1b1f;
-    --fg: #f2f2f5;
-    --muted: #a3a3ad;
-    --accent: #8b85ff;
-    --line: #34343c;
-    --warn-bg: #3a2a0c;
-    --warn-fg: #ffd18a;
-  }
-}
+/* Colour tokens are shared with the apps: packages/ui/src/tokens.css. */
+@import "@sayvox/ui/tokens.css";
 
 body {
   margin: 0;

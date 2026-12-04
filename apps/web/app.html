@@ -9,42 +9,44 @@
       name="description"
       content="Try Sayvox in the browser: hold to talk, get clean text or a structured prompt, copy it."
     />
-    <link rel="stylesheet" href="/src/legal.css" />
     <link rel="stylesheet" href="/src/app.css" />
   </head>
   <body>
-    <main class="doc webapp">
+    <main class="frame webapp">
       <header class="bar">
         <a class="brand" href="/">Sayvox</a>
         <span id="who" class="hint"></span>
         <button id="signout" type="button" class="link" hidden>Sign out</button>
       </header>
 
-      <section id="signin-view" class="card">
-        <h1>Try Sayvox in your browser</h1>
-        <p class="hint">
-          Sign in with your Sayvox email and password (create one on the
-          <a href="/signin">sign-in page</a>). On Windows, the desktop app types straight into any
-          app; here you copy the result.
-        </p>
-        <form id="signin-form">
-          <label>Email <input id="email" type="email" autocomplete="email" required /></label>
-          <label
-            >Password
-            <input
-              id="password"
-              type="password"
-              autocomplete="current-password"
-              minlength="8"
-              required
-          /></label>
-          <label class="check"><input id="show-password" type="checkbox" /> Show password</label>
-          <button type="submit" class="primary">Sign in</button>
-          <button id="reset" type="button" class="link">Forgot password? Email me a link</button>
-        </form>
-      </section>
+      <div id="signin-view" class="stack">
+        <section id="intro" class="panel intro"></section>
+        <section class="panel">
+          <h1>Try Sayvox in your browser</h1>
+          <p class="hint">
+            Sign in with your Sayvox email and password (create one on the
+            <a href="/signin">sign-in page</a>). On Windows, the desktop app types straight into any
+            app; here you copy the result.
+          </p>
+          <form id="signin-form">
+            <label>Email <input id="email" type="email" autocomplete="email" required /></label>
+            <label
+              >Password
+              <input
+                id="password"
+                type="password"
+                autocomplete="current-password"
+                minlength="8"
+                required
+            /></label>
+            <label class="check"><input id="show-password" type="checkbox" /> Show password</label>
+            <button type="submit" class="primary">Sign in</button>
+            <button id="reset" type="button" class="link">Forgot password? Email me a link</button>
+          </form>
+        </section>
+      </div>
 
-      <section id="app-view" hidden>
+      <section id="app-view" class="panel" hidden>
         <div class="modes" role="radiogroup" aria-label="Mode">
           <label><input type="radio" name="mode" value="dictation" checked /> Dictation</label>
           <label><input type="radio" name="mode" value="prompt" /> Prompt</label>
