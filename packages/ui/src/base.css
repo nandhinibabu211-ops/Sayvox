@@ -4,6 +4,7 @@
  * header, panels, buttons, fields and dialogs look the same in both.
  */
 @import "./tokens.css";
+@import "./intro.css";
 
 /* A class that sets display (grid, flex) must not bring back a hidden screen. */
 [hidden] {
@@ -161,8 +162,6 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
-/* ── Introduction (above the sign-in in both apps; packages/ui/src/intro.ts) ── */
-
 .stack {
   display: grid;
   gap: 16px;
@@ -170,41 +169,6 @@ textarea:focus-visible {
 
 .stack > .bar {
   margin-bottom: 0;
-}
-
-.intro h2 {
-  margin: 0 0 6px;
-  font-size: 19px;
-}
-
-.intro p {
-  margin: 0 0 12px;
-  color: var(--muted);
-}
-
-.intro h3 {
-  margin: 0 0 6px;
-  font-size: 15px;
-}
-
-.intro-steps {
-  margin: 0 0 12px;
-  padding-left: 20px;
-}
-
-.intro-steps li {
-  margin-bottom: 4px;
-}
-
-.intro-modes {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-}
-
-.intro-modes strong {
-  color: var(--fg);
 }
 
 /* ── Dialogs (microphone help in both apps) ── */
