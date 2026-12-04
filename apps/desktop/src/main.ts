@@ -1,4 +1,5 @@
 import type { SettingsResponse } from "@sayvox/shared";
+import { renderIntro } from "@sayvox/ui";
 import { getVersion } from "@tauri-apps/api/app";
 import { shellStatus } from "./appInfo";
 import { signIn } from "./onboarding/signin";
@@ -25,6 +26,7 @@ import { showMicHelp } from "./settings/micHelp";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = $<HTMLParagraphElement>("status");
+renderIntro($("intro"), "desktop");
 const say = (m: string) => (status.textContent = m);
 
 const api = createApiClient();

@@ -16,6 +16,7 @@ on:
       - apps/web/**
       - packages/shared/**
       - packages/prompts/**
+      - packages/ui/**
       - pnpm-lock.yaml
       - infra/scripts/**
       - .github/workflows/deploy.yml
