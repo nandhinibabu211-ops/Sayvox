@@ -19,7 +19,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } fr
 import { CAPTURE_WORKLET, Resampler, toPcm16 } from "./audio";
 import { authErrorMessage } from "./authMessages";
 import { webConfig } from "./config";
-import { resetPassword, webAuth } from "./webAuth";
+import { AUTH_UNAVAILABLE, resetPassword, tryWebAuth } from "./webAuth";
 import { apiErrorMessage, ApiFailure } from "./appMessages";
 import { isEmbedded, micPermission, showMicDialog } from "./micDialog";
 
@@ -32,11 +32,18 @@ import { isEmbedded, micPermission, showMicDialog } from "./micDialog";
 // First, so the introduction shows even if sign-in setup below fails.
 renderIntro(document.getElementById("intro") as HTMLElement, "web");
 
-const config = webConfig();
-const auth = webAuth(config);
-const TARGET_APP = "web:sayvox";
-
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+// Wired before sign-in setup, so it works even if that fails.
+const showPassword = $<HTMLInputElement>("show-password");
+showPassword.addEventListener("change", () => {
+  $<HTMLInputElement>("password").type = showPassword.checked ? "text" : "password";
+});
+
+const config = webConfig();
+// Null when Firebase can't start (no key): the form then explains instead of doing nothing.
+const auth = tryWebAuth(config);
+const TARGET_APP = "web:sayvox";
 const status = $<HTMLParagraphElement>("status");
 const live = $<HTMLParagraphElement>("live");
 const out = $<HTMLTextAreaElement>("out");
@@ -78,7 +85,8 @@ function showApp(signedIn: boolean): void {
   $<HTMLSpanElement>("who").textContent = signedIn ? (user?.email ?? "") : "";
 }
 
-if (!config.apiBaseUrl) show("This page isn't connected to a Sayvox server yet.", true);
+if (!auth) show(AUTH_UNAVAILABLE, true);
+else if (!config.apiBaseUrl) show("This page isn't connected to a Sayvox server yet.", true);
 
 function signedIn(u: User): void {
   if (user?.uid === u.uid) return; // the form and the saved sign-in can both report it
@@ -91,12 +99,15 @@ function signedIn(u: User): void {
 }
 
 // Coming back later: the saved sign-in is restored here, no password needed.
-onAuthStateChanged(auth, (u) => {
-  if (u) signedIn(u);
-});
+if (auth) {
+  onAuthStateChanged(auth, (u) => {
+    if (u) signedIn(u);
+  });
+}
 
 $<HTMLFormElement>("signin-form").addEventListener("submit", (e) => {
-  e.preventDefault();
+  e.preventDefault(); // never a plain form post: that would put the password in the URL
+  if (!auth) return show(AUTH_UNAVAILABLE, true);
   const email = $<HTMLInputElement>("email").value.trim();
   const password = $<HTMLInputElement>("password").value;
   show("Signing in…");
@@ -105,17 +116,14 @@ $<HTMLFormElement>("signin-form").addEventListener("submit", (e) => {
     .catch((err: unknown) => show(authErrorMessage((err as { code?: string }).code), true));
 });
 
-$<HTMLButtonElement>("reset").addEventListener(
-  "click",
-  () => void resetPassword(auth, $<HTMLInputElement>("email").value.trim(), show),
+$<HTMLButtonElement>("reset").addEventListener("click", () =>
+  auth
+    ? void resetPassword(auth, $<HTMLInputElement>("email").value.trim(), show)
+    : show(AUTH_UNAVAILABLE, true),
 );
-const showPassword = $<HTMLInputElement>("show-password");
-showPassword.addEventListener("change", () => {
-  $<HTMLInputElement>("password").type = showPassword.checked ? "text" : "password";
-});
 
 $<HTMLButtonElement>("signout").addEventListener("click", () => {
-  void signOut(auth).finally(() => {
+  void (auth ? signOut(auth) : Promise.resolve()).finally(() => {
     user = null;
     out.value = "";
     showApp(false);
