@@ -28,7 +28,7 @@ import kotlin.math.hypot
 /**
  * The floating Sayvox bubble. It stays on screen over every app and can be dragged
  * anywhere. A tap switches between your usual keyboard and the Sayvox keyboard.
- * Hold it and an X appears at the bottom; drop it there to hide it. Opening the
+ * Drag or hold it and an X appears at the bottom; drop it there to hide it. Opening the
  * Sayvox app brings it back.
  *
  * It is an accessibility service only because Android lets nothing else switch the
@@ -181,7 +181,7 @@ class FloatingSayvox : AccessibilityService() {
         var dragged = false
         var held = false
         var overX = false
-        // Hold the bubble still for a moment and the X appears; drop it there to hide it.
+        // Drag the bubble (or hold it still for a moment) and the X appears; drop it there to hide it.
         val hold = Runnable {
             held = true
             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -203,20 +203,21 @@ class FloatingSayvox : AccessibilityService() {
                     val dx = e.rawX - downX
                     val dy = e.rawY - downY
                     if (dragged || abs(dx) > slop || abs(dy) > slop) {
-                        if (!dragged) v.removeCallbacks(hold)
+                        if (!dragged) {
+                            v.removeCallbacks(hold)
+                            showCloseTarget()
+                        }
                         dragged = true
                         val m = resources.displayMetrics
                         params.x = (startX + dx.toInt()).coerceIn(0, m.widthPixels - size)
                         params.y = (startY + dy.toInt()).coerceIn(0, m.heightPixels - size)
                         windows.updateViewLayout(v, params)
-                        if (held) {
-                            val over = overCloseTarget(e.rawX, e.rawY)
-                            if (over != overX) {
-                                overX = over
-                                closeTarget?.animate()?.scaleX(if (over) 1.25f else 1f)
-                                    ?.scaleY(if (over) 1.25f else 1f)?.setDuration(120)?.start()
-                                if (over) v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            }
+                        val over = overCloseTarget(e.rawX, e.rawY)
+                        if (over != overX) {
+                            overX = over
+                            closeTarget?.animate()?.scaleX(if (over) 1.25f else 1f)
+                                ?.scaleY(if (over) 1.25f else 1f)?.setDuration(120)?.start()
+                            if (over) v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                         }
                     }
                 }
@@ -224,7 +225,7 @@ class FloatingSayvox : AccessibilityService() {
                     v.removeCallbacks(hold)
                     hideCloseTarget()
                     when {
-                        held && overX -> hideBubble()
+                        overX -> hideBubble()
                         dragged -> prefs.edit().putInt(KEY_X, params.x).putInt(KEY_Y, params.y).apply()
                         held || e.actionMasked == MotionEvent.ACTION_CANCEL -> {}
                         else -> {
