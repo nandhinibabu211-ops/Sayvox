@@ -179,6 +179,31 @@ Full OpenAPI: `specs/001-voice-to-prompt-mvp/contracts/openapi.yaml`.
 | `updater` | Tauri plugin | Signed manifests, staged rollout, min-version enforcement |
 | `telemetry` | TS | Crash reports and text-free events to `POST /v1/telemetry`; timings to `/session/end` |
 
+### Android client (`apps/mobile`)
+Flutter screens (sign-in, setup, mode) over native Kotlin that does the dictation, so it
+works while you are in other apps. Same API, accounts and `/v1/stream` proxy as web and
+desktop; no API changes.
+
+| Module | Layer | Responsibility |
+| --- | --- | --- |
+| `lib/auth.dart` | Dart | Identity Platform REST sign-in / password reset; hands tokens to Kotlin |
+| `SessionStore` | Kotlin | Keeps the sign-in (app-private) until Sign out; refreshes the ID token |
+| `SayvoxKeyboard` | Kotlin | Input method (keyboard): Sayvox mic, space, delete, enter, switch back; tap the mic to start, tap again to finish; commits the text at the cursor |
+| `FloatingSayvox` | Kotlin | Accessibility service that only shows a draggable bubble (`TYPE_ACCESSIBILITY_OVERLAY`); a tap switches Sayvox keyboard ↔ the usual keyboard (`SoftKeyboardController.switchToInputMethod`, Android 11+). Reads no screen content |
+| `Dictation` | Kotlin | `AudioRecord` 16 kHz PCM16 → `ScribeStream` → `Cleanup` → `/v1/rewrite` → text; `/session/end` |
+| `ScribeStream`, `Protocol` | Kotlin | Port of `scribeClient.ts` / `rewriteClient.ts` (one retry, chunk replay) |
+| `Cleanup` | Kotlin | Port of `cleanup()` and `needsSmartDictation()`; same test cases |
+
+The keyboard types straight into the box. The floating bubble is on top of it: Android
+lets only an accessibility service switch the keyboard, so the bubble is one, with
+`canRetrieveWindowContent="false"`. Trade-off: Play Protect's fraud protection (India and
+other countries) blocks sideloaded apps that declare an accessibility service when they
+are installed from a browser, messaging app or file manager, with no "Install anyway".
+Android 13+ also greys out the switch for sideloaded apps until "Allow restricted
+settings" is tapped in App info; the setup screen links there.
+
+iOS: the same idea is a keyboard extension; not built yet.
+
 ### Backend (`apps/api`)
 | Module | Responsibility |
 | --- | --- |

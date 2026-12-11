@@ -23,6 +23,17 @@ Workflow: `.github/workflows/release.yml`. Hosting: `infra/downloads/`.
      backup: losing it means existing installs can never auto-update again.
 3. **Approval gate.** GitHub → Settings → Environments → `release-updates` → required
    reviewers. The `publish` job waits there.
+4. **Android signing key** (`apps/mobile`). Android only updates an app signed with the same
+   key, so create it once and keep an offline backup:
+   ```powershell
+   keytool -genkeypair -v -keystore sayvox-android.jks -alias sayvox -keyalg RSA -keysize 4096 -validity 10000
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("sayvox-android.jks")) | Set-Clipboard
+   ```
+   GitHub secrets: `ANDROID_KEYSTORE_BASE64` (the clipboard), `ANDROID_KEYSTORE_PASSWORD`,
+   `ANDROID_KEY_ALIAS` (`sayvox`), `ANDROID_KEY_PASSWORD`. The `android` job builds
+   `Sayvox-android.apk` with the same `API_BASE_URL` / `FIREBASE_WEB_API_KEY` / `WEB_ORIGIN`
+   variables, and `publish` puts it in `releases/latest/` next to the Windows installers.
+   The tag must match `version:` in `apps/mobile/pubspec.yaml` too.
 
 ## Shipping version X.Y.Z
 

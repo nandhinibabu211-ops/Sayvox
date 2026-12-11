@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown in Android's accessibility settings under "Floating Sayvox". -->
+    <string name="floating_sayvox_description">Shows the floating Sayvox bubble. Tap it to switch between your usual keyboard and the Sayvox keyboard. Sayvox does not read your screen.</string>
+</resources>
