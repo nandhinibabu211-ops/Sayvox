@@ -127,6 +127,7 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         inFront = this
+        FloatingSayvox.instance?.showAgain()
     }
 
     override fun onPause() {

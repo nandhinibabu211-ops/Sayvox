@@ -12,8 +12,10 @@ import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
@@ -21,10 +23,13 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.Toast
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /**
  * The floating Sayvox bubble. It stays on screen over every app and can be dragged
  * anywhere. A tap switches between your usual keyboard and the Sayvox keyboard.
+ * Hold it and an X appears at the bottom; drop it there to hide it. Opening the
+ * Sayvox app brings it back.
  *
  * It is an accessibility service only because Android lets nothing else switch the
  * keyboard (SoftKeyboardController, Android 11+). It reads no screen content
@@ -37,10 +42,13 @@ class FloatingSayvox : AccessibilityService() {
     private val inputMethods get() = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
     private val sayvoxKeyboard get() = ComponentName(this, SayvoxKeyboard::class.java)
 
+    private var closeTarget: View? = null
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         Problems.catchCrashes(this)
-        showBubble()
+        instance = this
+        if (!prefs.getBoolean(KEY_HIDDEN, false)) showBubble()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
@@ -48,9 +56,73 @@ class FloatingSayvox : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onDestroy() {
+        if (instance === this) instance = null
+        hideCloseTarget()
         bubble?.let { runCatching { windows.removeView(it) } }
         bubble = null
         super.onDestroy()
+    }
+
+    /** Opening the Sayvox app brings back a bubble that was dropped on the X. */
+    fun showAgain() {
+        prefs.edit().putBoolean(KEY_HIDDEN, false).apply()
+        showBubble()
+    }
+
+    private fun hideBubble() {
+        prefs.edit().putBoolean(KEY_HIDDEN, true).apply()
+        bubble?.let { runCatching { windows.removeView(it) } }
+        bubble = null
+        Toast.makeText(this, "Sayvox bubble hidden. Open the Sayvox app to bring it back.", Toast.LENGTH_LONG).show()
+    }
+
+    /** The X at the bottom of the screen, shown while you hold the bubble. */
+    private fun showCloseTarget() {
+        if (closeTarget != null) return
+        val d = resources.displayMetrics.density
+        val size = (64 * d).toInt()
+        val pad = (18 * d).toInt()
+        val view = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(CLOSE_FILL)
+                setStroke((1.5f * d).toInt(), GLASS_RIM)
+            }
+            addView(
+                ImageView(context).apply {
+                    setImageResource(R.drawable.ic_bubble_close)
+                    setPadding(pad, pad, pad, pad)
+                },
+                FrameLayout.LayoutParams(size, size),
+            )
+        }
+        val params = WindowManager.LayoutParams(
+            size,
+            size,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = (56 * d).toInt()
+        }
+        windows.addView(view, params)
+        closeTarget = view
+    }
+
+    private fun hideCloseTarget() {
+        closeTarget?.let { runCatching { windows.removeView(it) } }
+        closeTarget = null
+    }
+
+    /** Whether the finger (and so the bubble) is over the X. Both are screen coordinates. */
+    private fun overCloseTarget(rawX: Float, rawY: Float): Boolean {
+        val target = closeTarget ?: return false
+        if (target.width == 0) return false
+        val at = IntArray(2).also { target.getLocationOnScreen(it) }
+        val cx = at[0] + target.width / 2f
+        val cy = at[1] + target.height / 2f
+        return hypot(rawX - cx, rawY - cy) < target.width
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -107,6 +179,14 @@ class FloatingSayvox : AccessibilityService() {
         var startX = 0
         var startY = 0
         var dragged = false
+        var held = false
+        var overX = false
+        // Hold the bubble still for a moment and the X appears; drop it there to hide it.
+        val hold = Runnable {
+            held = true
+            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            showCloseTarget()
+        }
         view.setOnTouchListener { v, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -115,24 +195,42 @@ class FloatingSayvox : AccessibilityService() {
                     startX = params.x
                     startY = params.y
                     dragged = false
+                    held = false
+                    overX = false
+                    v.postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - downX
                     val dy = e.rawY - downY
                     if (dragged || abs(dx) > slop || abs(dy) > slop) {
+                        if (!dragged) v.removeCallbacks(hold)
                         dragged = true
                         val m = resources.displayMetrics
                         params.x = (startX + dx.toInt()).coerceIn(0, m.widthPixels - size)
                         params.y = (startY + dy.toInt()).coerceIn(0, m.heightPixels - size)
                         windows.updateViewLayout(v, params)
+                        if (held) {
+                            val over = overCloseTarget(e.rawX, e.rawY)
+                            if (over != overX) {
+                                overX = over
+                                closeTarget?.animate()?.scaleX(if (over) 1.25f else 1f)
+                                    ?.scaleY(if (over) 1.25f else 1f)?.setDuration(120)?.start()
+                                if (over) v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                            }
+                        }
                     }
                 }
-                MotionEvent.ACTION_UP -> {
-                    if (dragged) {
-                        prefs.edit().putInt(KEY_X, params.x).putInt(KEY_Y, params.y).apply()
-                    } else {
-                        v.performClick()
-                        toggleKeyboard()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.removeCallbacks(hold)
+                    hideCloseTarget()
+                    when {
+                        held && overX -> hideBubble()
+                        dragged -> prefs.edit().putInt(KEY_X, params.x).putInt(KEY_Y, params.y).apply()
+                        held || e.actionMasked == MotionEvent.ACTION_CANCEL -> {}
+                        else -> {
+                            v.performClick()
+                            toggleKeyboard()
+                        }
                     }
                 }
             }
@@ -170,13 +268,19 @@ class FloatingSayvox : AccessibilityService() {
         MainActivity.inFront?.let { app -> bubble?.postDelayed({ app.keyboardSwitched() }, 300) }
     }
 
-    private companion object {
-        val GLASS_TOP = Color.argb(140, 255, 255, 255)
-        val GLASS_BOTTOM = Color.argb(46, 255, 255, 255)
-        val GLASS_RIM = Color.argb(190, 255, 255, 255)
-        val GLASS_EDGE = Color.argb(40, 0, 0, 0)
-        const val KEY_X = "bubble_x"
-        const val KEY_Y = "bubble_y"
-        const val KEY_USUAL = "usual_keyboard"
+    companion object {
+        /** The running service, so the Sayvox app can bring the bubble back. */
+        @Volatile
+        var instance: FloatingSayvox? = null
+
+        private val GLASS_TOP = Color.argb(140, 255, 255, 255)
+        private val GLASS_BOTTOM = Color.argb(46, 255, 255, 255)
+        private val GLASS_RIM = Color.argb(190, 255, 255, 255)
+        private val GLASS_EDGE = Color.argb(40, 0, 0, 0)
+        private val CLOSE_FILL = Color.argb(150, 20, 20, 28)
+        private const val KEY_X = "bubble_x"
+        private const val KEY_Y = "bubble_y"
+        private const val KEY_USUAL = "usual_keyboard"
+        private const val KEY_HIDDEN = "bubble_hidden"
     }
 }
