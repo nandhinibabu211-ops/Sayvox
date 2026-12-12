@@ -13,6 +13,8 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import okhttp3.OkHttpClient
+import org.json.JSONObject
+import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
@@ -104,6 +106,54 @@ class MainActivity : FlutterActivity() {
                 "mode" -> result.success(
                     getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("mode", "dictation"),
                 )
+                // What a support message attaches, shown on the Support screen before sending.
+                "supportDetails" -> result.success(
+                    mapOf(
+                        "appVersion" to BuildConfig.VERSION_NAME,
+                        "osVersion" to "Android ${Build.VERSION.RELEASE}",
+                        "device" to phoneModel(),
+                        "lastProblem" to Problems.last(this),
+                    ),
+                )
+                "sendSupport" -> {
+                    val type = call.argument<String>("type") ?: "problem"
+                    val body = JSONObject()
+                        .put("type", type)
+                        .put("message", call.argument<String>("message") ?: "")
+                        .put("appVersion", BuildConfig.VERSION_NAME)
+                        .put("platform", "android")
+                        .put("osVersion", "Android ${Build.VERSION.RELEASE}")
+                        .put("device", phoneModel())
+                    val problem = Problems.last(this)
+                    if (type == "problem" && call.argument<Boolean>("includeProblem") == true && problem != null) {
+                        body.put("lastProblem", problem.take(300))
+                    }
+                    background.execute {
+                        val error = try {
+                            SayvoxApi(http, session, device).support(body)
+                            null
+                        } catch (e: SessionStore.SignedOut) {
+                            "signedOut"
+                        } catch (e: ApiFailure) {
+                            if (e.status == 429) "rateLimited" else "failed"
+                        } catch (e: IOException) {
+                            "offline"
+                        } catch (e: Exception) {
+                            "failed"
+                        }
+                        runOnUiThread {
+                            if (error == null) result.success(null) else result.error(error, null, null)
+                        }
+                    }
+                }
+                "introSeen" -> result.success(
+                    getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("intro_seen", false),
+                )
+                "setIntroSeen" -> {
+                    getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                        .putBoolean("intro_seen", true).apply()
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -120,6 +170,13 @@ class MainActivity : FlutterActivity() {
             }
         }
         return false
+    }
+
+    /** "vivo V2420": maker and model, as Android reports them. */
+    private fun phoneModel(): String {
+        val maker = Build.MANUFACTURER.orEmpty()
+        val model = Build.MODEL.orEmpty()
+        return (if (model.startsWith(maker, ignoreCase = true)) model else "$maker $model").trim().take(80)
     }
 
     private fun granted(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED

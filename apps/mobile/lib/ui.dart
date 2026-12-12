@@ -488,3 +488,89 @@ class _PulseMicState extends State<PulseMic>
     ),
   );
 }
+
+/// The main button: brand gradient, a press bounce, a spinner while [busy].
+class GradientButton extends StatefulWidget {
+  const GradientButton({
+    super.key,
+    required this.onPressed,
+    required this.label,
+    this.busy = false,
+  });
+
+  final VoidCallback? onPressed;
+  final String label;
+  final bool busy;
+
+  @override
+  State<GradientButton> createState() => _GradientButtonState();
+}
+
+class _GradientButtonState extends State<GradientButton> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.label,
+      child: GestureDetector(
+        onTapDown: enabled ? (_) => setState(() => _down = true) : null,
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: enabled
+            ? (_) {
+                setState(() => _down = false);
+                widget.onPressed!();
+              }
+            : null,
+        child: AnimatedScale(
+          scale: _down ? 0.97 : 1,
+          duration: const Duration(milliseconds: 120),
+          child: AnimatedOpacity(
+            opacity: enabled || widget.busy ? 1 : 0.5,
+            duration: const Duration(milliseconds: 200),
+            child: Container(
+              height: 54,
+              decoration: BoxDecoration(
+                gradient: brandGradient,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: brand.withValues(alpha: _down ? 0.2 : 0.38),
+                    blurRadius: _down ? 8 : 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              alignment: Alignment.center,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: widget.busy
+                    ? const SizedBox(
+                        key: ValueKey('busy'),
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(
+                        widget.label,
+                        key: ValueKey(widget.label),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

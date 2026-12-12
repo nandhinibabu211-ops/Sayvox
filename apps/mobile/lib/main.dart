@@ -4,7 +4,9 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'auth.dart';
+import 'intro.dart';
 import 'native.dart';
+import 'profile.dart';
 import 'ui.dart';
 
 /// Sayvox for Android: sign in, allow the microphone, turn on the Sayvox keyboard and
@@ -38,6 +40,7 @@ class _RootState extends State<Root> {
   AppConfig? _config;
   String? _email;
   bool _loading = true;
+  bool _introSeen = true;
 
   @override
   void initState() {
@@ -48,10 +51,12 @@ class _RootState extends State<Root> {
   Future<void> _load() async {
     final config = await widget.native.config();
     final email = await widget.native.signedInEmail();
+    final introSeen = await widget.native.introSeen();
     if (!mounted) return;
     setState(() {
       _config = config;
       _email = email;
+      _introSeen = introSeen;
       _loading = false;
     });
   }
@@ -64,6 +69,14 @@ class _RootState extends State<Root> {
       screen = const Scaffold(
         key: ValueKey('loading'),
         body: Center(child: BreathingLogo()),
+      );
+    } else if (!_introSeen) {
+      screen = IntroScreen(
+        key: const ValueKey('intro'),
+        onDone: () {
+          widget.native.setIntroSeen();
+          setState(() => _introSeen = true);
+        },
       );
     } else if (email == null) {
       screen = SignInScreen(
@@ -254,7 +267,7 @@ class _SignInScreenState extends State<SignInScreen> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          _GradientButton(
+                          GradientButton(
                             onPressed: _busy ? null : _signIn,
                             busy: _busy,
                             label: 'Sign in',
@@ -299,91 +312,6 @@ class _SignInScreenState extends State<SignInScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// The main button: brand gradient, a press bounce, a spinner while [busy].
-class _GradientButton extends StatefulWidget {
-  const _GradientButton({
-    required this.onPressed,
-    required this.label,
-    this.busy = false,
-  });
-
-  final VoidCallback? onPressed;
-  final String label;
-  final bool busy;
-
-  @override
-  State<_GradientButton> createState() => _GradientButtonState();
-}
-
-class _GradientButtonState extends State<_GradientButton> {
-  bool _down = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = widget.onPressed != null;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: widget.label,
-      child: GestureDetector(
-        onTapDown: enabled ? (_) => setState(() => _down = true) : null,
-        onTapCancel: () => setState(() => _down = false),
-        onTapUp: enabled
-            ? (_) {
-                setState(() => _down = false);
-                widget.onPressed!();
-              }
-            : null,
-        child: AnimatedScale(
-          scale: _down ? 0.97 : 1,
-          duration: const Duration(milliseconds: 120),
-          child: AnimatedOpacity(
-            opacity: enabled || widget.busy ? 1 : 0.5,
-            duration: const Duration(milliseconds: 200),
-            child: Container(
-              height: 54,
-              decoration: BoxDecoration(
-                gradient: brandGradient,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: brand.withValues(alpha: _down ? 0.2 : 0.38),
-                    blurRadius: _down ? 8 : 20,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              alignment: Alignment.center,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                child: widget.busy
-                    ? const SizedBox(
-                        key: ValueKey('busy'),
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Text(
-                        widget.label,
-                        key: const ValueKey('label'),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -495,6 +423,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  /// The Profile page: account, Privacy Policy, Terms, Support, version, Sign out.
+  void _openProfile() {
+    Navigator.of(context).push(
+      profileRoute(
+        ProfileScreen(
+          native: widget.native,
+          email: widget.email,
+          onSignedOut: widget.onSignedOut,
+        ),
+      ),
+    );
+  }
+
   Widget _header(SetupStatus s) {
     final done = [s.mic, s.keyboardOn, _thirdDone(s)].where((d) => d).length;
     final ready = done == 3;
@@ -539,14 +480,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Sign out',
-                  color: Colors.white,
-                  icon: const Icon(Icons.logout_rounded),
-                  onPressed: () async {
-                    await widget.native.signOut();
-                    widget.onSignedOut();
-                  },
+                Tooltip(
+                  message: 'Profile',
+                  child: Material(
+                    color: Colors.transparent,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _openProfile,
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Avatar(email: widget.email, size: 38),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),

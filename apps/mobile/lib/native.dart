@@ -111,4 +111,59 @@ class SayvoxNative {
       await _channel.invokeMethod<String>('mode') ?? 'dictation';
   Future<void> setMode(String mode) =>
       _channel.invokeMethod('setMode', {'mode': mode});
+
+  /// True once the intro about Sayvox has been shown.
+  Future<bool> introSeen() async =>
+      await _channel.invokeMethod<bool>('introSeen') ?? false;
+  Future<void> setIntroSeen() => _channel.invokeMethod('setIntroSeen');
+
+  /// What a support message attaches; the Support screen shows it before sending.
+  Future<SupportDetails> supportDetails() async {
+    final m =
+        await _channel.invokeMapMethod<String, Object?>('supportDetails') ?? {};
+    return SupportDetails(
+      appVersion: '${m['appVersion'] ?? ''}',
+      osVersion: '${m['osVersion'] ?? ''}',
+      device: '${m['device'] ?? ''}',
+      lastProblem: m['lastProblem'] as String?,
+    );
+  }
+
+  /// Sends a support message (POST /v1/support). Throws [SupportFailure].
+  Future<void> sendSupport({
+    required String type,
+    required String message,
+    required bool includeProblem,
+  }) async {
+    try {
+      await _channel.invokeMethod('sendSupport', {
+        'type': type,
+        'message': message,
+        'includeProblem': includeProblem,
+      });
+    } on PlatformException catch (e) {
+      throw SupportFailure(e.code);
+    }
+  }
+}
+
+class SupportDetails {
+  const SupportDetails({
+    required this.appVersion,
+    required this.osVersion,
+    required this.device,
+    this.lastProblem,
+  });
+  final String appVersion;
+  final String osVersion;
+  final String device;
+
+  /// The app's last recorded problem (Problems.kt); null when there is none.
+  final String? lastProblem;
+}
+
+/// Why a support message didn't go: offline, rateLimited, signedOut or failed.
+class SupportFailure implements Exception {
+  const SupportFailure(this.code);
+  final String code;
 }

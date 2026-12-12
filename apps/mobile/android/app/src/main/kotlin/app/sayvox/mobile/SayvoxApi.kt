@@ -129,6 +129,13 @@ class SayvoxApi(
         }
     }
 
+    /** `POST /v1/support`: a problem report or feature idea from the Support screen. */
+    fun support(body: JSONObject) {
+        request("/v1/support", body).use { res ->
+            if (!res.isSuccessful) throw failure(res)
+        }
+    }
+
     fun sessionEnd(sessionId: String, body: JSONObject) {
         try {
             request("/v1/session/$sessionId/end", body).close()
