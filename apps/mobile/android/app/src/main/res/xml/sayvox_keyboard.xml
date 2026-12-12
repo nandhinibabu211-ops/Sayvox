@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Sayvox keyboard (SayvoxKeyboard.kt). Its gear in Android's keyboard settings opens the app. -->
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="app.sayvox.mobile.MainActivity"
+    android:supportsSwitchingToNextInputMethod="true" />

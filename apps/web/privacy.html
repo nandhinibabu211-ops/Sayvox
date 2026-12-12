@@ -14,7 +14,7 @@
   <body>
     <main class="doc">
       <p class="draft" role="note">
-        Draft for legal review. Not yet in effect. Version 2026-11-25.
+        Draft for legal review. Not yet in effect. Version 2026-12-11.
       </p>
       <h1>Privacy</h1>
       <p class="lead">
@@ -25,14 +25,16 @@
       <h2 id="flows">Where your words go</h2>
       <ol class="flow">
         <li>
-          <strong>Your PC.</strong> Sayvox records the microphone only while you hold the hotkey.
-          Audio is never saved to disk.
+          <strong>Your PC or phone.</strong> On Windows, Sayvox records the microphone only while
+          you hold the hotkey. On Android, the Sayvox keyboard records only between your two taps on
+          its mic, and stops if the keyboard closes. Audio is never saved to disk.
         </li>
         <li>
-          <strong>Audio → speech recognition through OpenRouter</strong>. Audio streams from your PC
-          through Sayvox's servers, which measure how long it is (for your usage limits) and send it
-          to a speech-recognition model through OpenRouter. Requests go only to providers with zero
-          data retention that don't train on your data. Sayvox doesn't save or log the audio.
+          <strong>Audio → speech recognition through OpenRouter</strong>. Audio streams from your
+          device through Sayvox's servers, which measure how long it is (for your usage limits) and
+          send it to a speech-recognition model through OpenRouter. Requests go only to providers
+          with zero data retention that don't train on your data. Sayvox doesn't save or log the
+          audio.
         </li>
         <li>
           <strong>Text → an AI model through OpenRouter</strong> (all modes, except a few words of
@@ -43,11 +45,38 @@
           <code>data_collection: deny</code> and zero data retention).
         </li>
         <li>
-          <strong>Back to your cursor.</strong> The result is pasted through the Windows clipboard,
-          then your previous clipboard is put back. Clipboard history tools (such as Windows'
-          <kbd>Win</kbd> + <kbd>V</kbd>) may capture that text briefly.
+          <strong>Back to your cursor.</strong> On Windows, the result is pasted through the
+          clipboard, then your previous clipboard is put back. Clipboard history tools (such as
+          Windows' <kbd>Win</kbd> + <kbd>V</kbd>) may capture that text briefly. On Android, the
+          Sayvox keyboard types the result straight into the text box; only if the box doesn't
+          accept it is the text copied to the clipboard for you to paste.
         </li>
       </ol>
+
+      <h2 id="android">Android permissions</h2>
+      <ul>
+        <li>
+          <strong>Microphone</strong>: to hear you, only between your two taps on the Sayvox mic.
+        </li>
+        <li>
+          <strong>Sayvox keyboard</strong>: Android warns that any keyboard can collect what you
+          type. The Sayvox keyboard has no letter keys and doesn't record or send your keystrokes.
+          It reads only which app you're typing in (its package name, such as
+          <code>com.whatsapp</code>) and types in the text you dictated.
+        </li>
+        <li>
+          <strong>Floating Sayvox</strong> (accessibility service): Android asks for "full control"
+          for any accessibility service. Sayvox uses it for two things only: to show the bubble over
+          other apps and to switch between the Sayvox keyboard and your usual keyboard when you tap
+          it. It is set up so it can't read screen content, ignores every accessibility event, and
+          sends nothing.
+        </li>
+        <li><strong>Internet</strong>: to reach Sayvox's servers.</li>
+      </ul>
+      <p>
+        You can turn the keyboard or the bubble off at any time in Android's Settings, or uninstall
+        the app.
+      </p>
 
       <h2 id="stored">What Sayvox stores</h2>
       <table>
@@ -72,22 +101,31 @@
           <tr>
             <td>
               Per-dictation numbers: seconds of audio, mode, app name (like
-              <code>slack.exe</code>, never window titles), model used, timings, tokens, and how
-              many characters were spoken and written (the count only, never the text)
+              <code>slack.exe</code> on Windows or <code>com.whatsapp</code> on Android, never
+              window titles), model used, timings, tokens, and how many characters were spoken and
+              written (the count only, never the text)
             </td>
             <td>Usage limits, billing and keeping the service fast</td>
             <td>You delete your account</td>
           </tr>
           <tr>
-            <td>Crash reports: error type, app version, code locations</td>
+            <td>
+              Signed-in devices: device name and model (like "Vivo V2420"), Windows or Android
+              version, app version
+            </td>
+            <td>Showing and signing out your devices, and keeping your account secure</td>
+            <td>You sign the device out or delete your account</td>
+          </tr>
+          <tr>
+            <td>Crash reports (Windows app): error type, app version, code locations</td>
             <td>Fixing bugs. Error messages and text are removed before sending</td>
             <td>30 days</td>
           </tr>
           <tr>
             <td>
-              Product events: dictation started or inserted, mode switched, AI fallback used, limit
-              reached, with the mode, duration, app version and Windows version. No account id and
-              no text
+              Product events (Windows app): dictation started or inserted, mode switched, AI
+              fallback used, limit reached, with the mode, duration, app version and Windows
+              version. No account id and no text
             </td>
             <td>Seeing which features work and where people get stuck</td>
             <td>13 months</td>
@@ -100,11 +138,23 @@
             <td>Billing</td>
             <td>Your account is deleted; Razorpay keeps invoices as tax law requires</td>
           </tr>
+          <tr>
+            <td>
+              Support messages you send from the Android app (Profile → Support): what you type,
+              problem or feature idea, and the details the form shows before you send it (app
+              version, Android version, phone model and, for problems, the app's last recorded
+              problem)
+            </td>
+            <td>Answering you and fixing what you report</td>
+            <td>The message is resolved, or you delete your account</td>
+          </tr>
         </tbody>
       </table>
       <p>
         <strong>Never stored by Sayvox:</strong> audio, transcripts, AI rewrites, the text you
-        select for email replies, window titles.
+        select for email replies, window titles, anything on your phone's screen. The Android app
+        sends no crash reports or product events; if something goes wrong, it notes the problem on
+        your phone only, and it leaves your phone only if you attach it to a support message.
       </p>
 
       <h2 id="processors">Services we use</h2>
@@ -124,8 +174,9 @@
       <h2 id="choices">Your choices and rights</h2>
       <ul>
         <li>
-          <strong>Delete your account</strong> in the app: Settings → Privacy &amp; Account. It
-          removes your account, settings, dictionary and usage records, and signs you out.
+          <strong>Delete your account</strong> in the Windows app: Settings → Privacy &amp; Account.
+          It removes your account, settings, dictionary, usage records and support messages, and
+          signs you out. If you use only the Android app, contact us and we'll delete it.
         </li>
         <li>
           <strong>Reply context is off by default.</strong> When you turn it on, only the text

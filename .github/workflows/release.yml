@@ -1,7 +1,7 @@
 name: Release
 
 # Story 5.2 / 5.3 (T082-T083). On a version tag: build unsigned Windows installers (ADR-007),
-# signed updater packages, SHA-256 checksums; upload to the release bucket. Making the
+# signed updater packages, the signed Android APK, SHA-256 checksums; upload to the release bucket. Making the
 # update live (the `latest.json` manifest and the `releases/latest/` download links) is a
 # separate job behind the `release-updates` environment, so it needs a manual approval.
 # Runbook: docs/runbooks/release.md.
@@ -158,9 +158,91 @@ jobs:
           gcloud storage cp out/versioned/* $dest --cache-control="public, max-age=31536000, immutable"
           gcloud storage cp out/latest.json "$($dest)latest.json" --cache-control="no-store"
 
+  android:
+    name: Build Android app (APK)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version from tag must match the app
+        id: version
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          app="$(sed -n 's/^version: \([^+]*\).*/\1/p' apps/mobile/pubspec.yaml)"
+          if [ "$v" != "$app" ]; then
+            echo "::error::Tag v$v doesn't match apps/mobile/pubspec.yaml ($app)"; exit 1
+          fi
+          IFS=. read -r major minor patch <<< "${v%%-*}"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "code=$((major * 10000 + minor * 100 + patch))" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Release signing key (docs/runbooks/release.md). Without it Android can't update the
+      # app in place later, so the release stops here instead of shipping a debug-signed APK.
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then echo "::error::Set the ANDROID_KEYSTORE_* secrets"; exit 1; fi
+          echo "$KEYSTORE" | base64 -d > apps/mobile/android/release.jks
+          printf 'storeFile=release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > apps/mobile/android/key.properties
+
+      - name: Build
+        working-directory: apps/mobile
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          FIREBASE_API_KEY: ${{ vars.FIREBASE_WEB_API_KEY }}
+          WEB_ORIGIN: ${{ vars.WEB_ORIGIN }}
+        run: |
+          flutter build apk --release --build-name "${{ steps.version.outputs.version }}" \
+            --build-number "${{ steps.version.outputs.code }}" \
+            --android-project-arg "sayvox.apiBaseUrl=$API_BASE_URL" \
+            --android-project-arg "sayvox.firebaseApiKey=$FIREBASE_API_KEY" \
+            --android-project-arg "sayvox.webOrigin=$WEB_ORIGIN"
+
+      - name: Collect
+        run: |
+          mkdir -p out/versioned out/latest
+          v="${{ steps.version.outputs.version }}"
+          cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk "out/versioned/Sayvox_${v}_android.apk"
+          cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk out/latest/Sayvox-android.apk
+          (cd out/versioned && sha256sum *.apk > SHA256SUMS-android.txt && cat SHA256SUMS-android.txt)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sayvox-android-${{ steps.version.outputs.version }}
+          path: out/
+          retention-days: 30
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_RELEASE_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Upload versioned release (not live yet)
+        run: |
+          gcloud storage cp out/versioned/* "gs://$BUCKET/releases/v${{ steps.version.outputs.version }}/" \
+            --cache-control="public, max-age=31536000, immutable"
+
   publish:
     name: Make the update live
-    needs: build
+    needs: [build, android]
     runs-on: ubuntu-latest
     # Approval gate: configure required reviewers on this environment.
     environment: release-updates
@@ -177,8 +259,15 @@ jobs:
         with:
           name: sayvox-${{ needs.build.outputs.version }}
           path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: sayvox-android-${{ needs.build.outputs.version }}
+          path: out-android
       - name: Publish manifest and stable download links
         run: |
+          # One SHA256SUMS.txt for every download on the install page (Windows and Android).
+          cp out-android/latest/Sayvox-android.apk out/latest/
+          (cd out/latest && sha256sum Sayvox-android.apk >> SHA256SUMS.txt && cat SHA256SUMS.txt)
           # Clients only fetch the manifest when /v1/client-config puts them in the rollout,
           # so set rolloutPercent (e.g. 10) BEFORE approving this job.
           gcloud storage cp out/latest/* "gs://$BUCKET/releases/latest/" --cache-control="no-cache, max-age=0"

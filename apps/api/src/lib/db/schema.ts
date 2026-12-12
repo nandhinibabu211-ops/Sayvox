@@ -244,6 +244,38 @@ export const creditPurchases = pgTable(
   (t) => [index("credit_purchases_user_idx").on(t.userId)],
 );
 
+export const supportType = pgEnum("support_type", ["problem", "feature"]);
+export const supportStatus = pgEnum("support_status", ["new", "seen", "done"]);
+
+/**
+ * Problem reports and feature ideas sent from the app's Support screen. `message` is what
+ * the user typed into that form for us to read (never dictated text); the device fields are
+ * the ones the form shows before sending. Deleted with the account (cascade).
+ */
+export const supportMessages = pgTable(
+  "support_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: supportType("type").notNull(),
+    message: text("message").notNull(),
+    appVersion: text("app_version").notNull(),
+    platform: text("platform").notNull(),
+    osVersion: text("os_version"),
+    device: text("device"),
+    lastProblem: text("last_problem"),
+    status: supportStatus("status").notNull().default("new"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("support_messages_created_idx").on(t.createdAt),
+    index("support_messages_user_idx").on(t.userId),
+  ],
+);
+
 export const schema = {
   plans,
   users,
@@ -254,4 +286,5 @@ export const schema = {
   usageDaily,
   billingEvents,
   creditPurchases,
+  supportMessages,
 };

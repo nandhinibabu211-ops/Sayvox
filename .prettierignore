@@ -6,6 +6,8 @@ pnpm-lock.yaml
 apps/desktop/src-tauri/target
 apps/desktop/src-tauri/gen
 apps/desktop/src-tauri/icons
+# Flutter/Kotlin app: `dart format` checks it (CI "mobile" job).
+apps/mobile
 
 # Planning docs are hand-formatted; don't reflow them.
 docs

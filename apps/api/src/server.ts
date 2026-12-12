@@ -25,6 +25,7 @@ import { validateSlugs, type ModelPrice } from "./modules/config/validateSlugs";
 import { createRazorpayClient } from "./lib/razorpay/client";
 import { PlanMap } from "./modules/billing/plans";
 import { createSubscriptionCanceller } from "./modules/billing/routes";
+import { createDbSupportStore, createSupportLimiter } from "./modules/support/routes";
 
 const env = loadEnv();
 const logger = createLogger({ level: env.LOG_LEVEL });
@@ -170,6 +171,11 @@ const app = buildApp({
     report: createDbAdminReport(database.db),
     usdInr: createUsdInrRate(),
     prices: () => prices,
+  },
+  support: {
+    store: createDbSupportStore(database.db),
+    adminEmails: env.ADMIN_EMAILS.split(","),
+    limit: createSupportLimiter(redis),
   },
   stream: {
     takeTicket: (ticket) => takeTicket(redis, ticket),

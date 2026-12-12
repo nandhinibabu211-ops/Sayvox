@@ -33,3 +33,6 @@ this order; each line says where the detailed steps are.
     reviewers to the GitHub `production` environment. Claude creates prod and sets
     `PROD_ENABLED=true`.
 12. **A domain** (optional, later): enables the load balancer + Cloud Armor (WAF).
+13. **Android signing key**: create it and add the four `ANDROID_*` GitHub secrets
+    (`docs/runbooks/release.md` "One-time setup" step 4). Until then the release's Android
+    job fails and the install page's Android download link has nothing behind it.
