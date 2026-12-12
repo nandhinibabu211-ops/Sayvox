@@ -1,29 +1,9 @@
-/* In-browser app (app.html). Colours come from legal.css tokens (light and dark). */
-
-.webapp {
-  max-width: 720px;
-}
-
-.bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.bar .brand {
-  font-weight: 700;
-  color: var(--accent);
-  text-decoration: none;
-  margin-right: auto;
-}
-
-.card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 20px;
-}
+/*
+ * In-browser app (app.html). The look (tokens, header, panels, buttons, fields, dialogs) comes
+ * from @sayvox/ui, shared with the desktop app window; this file holds only what the browser
+ * app has and the desktop app doesn't (the talk button, the mode picker, the result box).
+ */
+@import "@sayvox/ui/base.css";
 
 form {
   display: grid;
@@ -37,43 +17,6 @@ label {
   font-size: 14px;
 }
 
-input[type="email"],
-input[type="password"],
-textarea {
-  font: inherit;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--fg);
-}
-
-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-}
-
-button {
-  font: inherit;
-  cursor: pointer;
-}
-
-button.primary {
-  background: var(--accent);
-  color: #fff;
-  border: 0;
-  border-radius: 8px;
-  padding: 10px 16px;
-}
-
-button.link {
-  background: none;
-  border: 0;
-  color: var(--accent);
-  padding: 0;
-}
-
 .modes {
   display: flex;
   gap: 16px;
@@ -81,24 +24,15 @@ button.link {
   margin-bottom: 16px;
 }
 
-.lang {
-  margin-bottom: 16px;
-  max-width: 420px;
-}
-
-.lang select {
-  font: inherit;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--fg);
-}
-
 .modes label {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.lang {
+  margin-bottom: 16px;
+  max-width: 420px;
 }
 
 .talk {
@@ -130,41 +64,11 @@ button.link {
 }
 
 .row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
   margin-top: 8px;
 }
 
-.hint {
-  color: var(--muted);
-  font-size: 14px;
-}
-
 #status.error {
-  color: #c62828;
-}
-
-.mic-dialog {
-  max-width: 480px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--card);
-  color: var(--fg);
-  padding: 20px 24px;
-}
-
-.mic-dialog::backdrop {
-  background: rgb(0 0 0 / 45%);
-}
-
-.mic-dialog h2 {
-  margin-top: 0;
-}
-
-.mic-steps {
-  padding-left: 20px;
-  line-height: 1.6;
+  color: var(--danger);
 }
 
 .mic-result {
@@ -176,14 +80,13 @@ button.link {
   margin-top: 24px;
 }
 
-label.check {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
+.usage h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
 }
 
-label.check input {
-  width: auto;
+.footer {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }

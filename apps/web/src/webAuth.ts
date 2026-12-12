@@ -26,6 +26,23 @@ export function webAuth(config: WebConfig): Auth {
   });
 }
 
+/** Shown when sign-in can't be set up (no Firebase key, e.g. local `vite dev` without .env). */
+export const AUTH_UNAVAILABLE =
+  "Sign-in isn't set up on this copy of the page (no Firebase key). Use the staging site, or add the key to apps/web/.env.";
+
+/**
+ * Like webAuth, but returns null instead of throwing when the config can't start Firebase, so
+ * the rest of the page (Show password, the sign-in form's messages) still works.
+ */
+export function tryWebAuth(config: WebConfig): Auth | null {
+  if (!config.apiKey) return null;
+  try {
+    return webAuth(config);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * "Forgot password?": emails a link to set a new password. Same answer whether or not the
  * account exists, so the page can't be used to find out who has a Sayvox account.

@@ -13,6 +13,7 @@
   "dependencies": {
     "@sayvox/client": "workspace:*",
     "@sayvox/shared": "workspace:*",
+    "@sayvox/ui": "workspace:*",
     "firebase": "13.4.0"
   },
   "devDependencies": {

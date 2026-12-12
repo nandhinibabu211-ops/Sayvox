@@ -1,0 +1,17 @@
+{
+  "name": "@sayvox/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Look shared by the browser app (apps/web /app) and the desktop app window: colour tokens, base components and the Sayvox introduction.",
+  "exports": {
+    ".": "./src/intro.ts",
+    "./tokens.css": "./src/tokens.css",
+    "./base.css": "./src/base.css"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

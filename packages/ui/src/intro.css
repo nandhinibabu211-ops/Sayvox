@@ -1,0 +1,538 @@
+/*
+ * "What is Sayvox?" introduction (intro.ts), above the sign-in in both apps.
+ * The demo loops every 9s: hold the key → speak (wave + words) → fillers struck → clean text
+ * types in → fade and repeat. Users who prefer reduced motion see the finished state, still.
+ */
+
+.intro {
+  --loop: 9s;
+  container-type: inline-size;
+  overflow: hidden;
+}
+
+.intro h3 {
+  margin: 20px 0 10px;
+  font-size: 15px;
+}
+
+/* Entrance: each block rises in, one after the other. */
+.intro > * {
+  animation: intro-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.intro > :nth-child(2) {
+  animation-delay: 0.12s;
+}
+.intro > :nth-child(3) {
+  animation-delay: 0.2s;
+}
+.intro > :nth-child(4) {
+  animation-delay: 0.28s;
+}
+.intro > :nth-child(5) {
+  animation-delay: 0.36s;
+}
+.intro > :nth-child(6) {
+  animation-delay: 0.44s;
+}
+
+@keyframes intro-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* ── Hero: words on the left, demo on the right (stacked when narrow) ── */
+
+.intro-hero {
+  display: grid;
+  gap: 20px;
+  align-items: center;
+}
+
+@container (min-width: 600px) {
+  .intro-hero {
+    grid-template-columns: 1fr 1.1fr;
+  }
+}
+
+.intro-eyebrow {
+  margin: 0 0 4px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.intro-head h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  line-height: 1.2;
+  background: linear-gradient(90deg, var(--fg), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.intro-head p:last-child {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* ── Demo ── */
+
+.demo {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+
+.demo-keys {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.demo-key {
+  min-width: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-bottom-width: 3px;
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--fg);
+  font-size: 13px;
+  text-align: center;
+  animation: demo-press var(--loop) ease-in-out infinite;
+}
+
+.demo-key-wide {
+  padding: 8px 18px;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+@keyframes demo-press {
+  0%,
+  6%,
+  54%,
+  100% {
+    transform: none;
+    border-bottom-width: 3px;
+    box-shadow: none;
+  }
+  9%,
+  50% {
+    transform: translateY(2px);
+    border-bottom-width: 1px;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
+
+.demo-screen {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 150px;
+  padding: 30px 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background:
+    radial-gradient(
+      120% 80% at 100% 0%,
+      color-mix(in srgb, var(--accent) 12%, transparent),
+      transparent 60%
+    ),
+    var(--bg);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.12);
+}
+
+.demo-dots {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  display: flex;
+  gap: 5px;
+}
+
+.demo-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+/* Mic level: bars bounce while the key is held. */
+.demo-wave {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+  animation: demo-listen var(--loop) linear infinite;
+}
+
+.demo-wave span {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transform-origin: center;
+  animation: demo-bar 0.9s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.13s);
+}
+
+@keyframes demo-bar {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes demo-listen {
+  0%,
+  7%,
+  52%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  49% {
+    opacity: 1;
+  }
+}
+
+/* What was said: revealed as it is spoken, fillers struck out after. */
+.demo-spoken {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 14px;
+  font-style: italic;
+}
+
+@keyframes demo-speak {
+  0%,
+  10% {
+    clip-path: inset(0 100% 0 0);
+  }
+  46%,
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.demo-filler {
+  background: linear-gradient(currentcolor, currentcolor) no-repeat 0 55% / 0 1.5px;
+  animation: demo-strike var(--loop) ease-out infinite;
+}
+
+@keyframes demo-strike {
+  0%,
+  52% {
+    background-size: 0 1.5px;
+    opacity: 1;
+  }
+  60%,
+  100% {
+    background-size: 100% 1.5px;
+    opacity: 0.4;
+  }
+}
+
+/* The clean text types in, with a caret. */
+.demo-result {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.demo-typed {
+  display: inline-block;
+  padding-right: 3px;
+  border-right: 2px solid var(--accent);
+  white-space: nowrap;
+  animation:
+    demo-type var(--loop) steps(22, end) infinite,
+    demo-caret 0.8s step-end infinite;
+}
+
+@keyframes demo-type {
+  0%,
+  62% {
+    clip-path: inset(0 100% 0 0);
+  }
+  82%,
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes demo-caret {
+  50% {
+    border-right-color: transparent;
+  }
+}
+
+/* Spoken words and result fade before the loop restarts. */
+.demo-spoken {
+  animation:
+    demo-speak var(--loop) steps(30, end) infinite,
+    demo-reset var(--loop) linear infinite;
+}
+
+.demo-result {
+  animation: demo-reset var(--loop) linear infinite;
+}
+
+@keyframes demo-reset {
+  0%,
+  92% {
+    opacity: 1;
+  }
+  98%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Status line: one phase at a time. */
+.demo-phases {
+  position: relative;
+  width: 100%;
+  height: 1.4em;
+  margin: 0;
+  font-size: 13px;
+  text-align: center;
+}
+
+.demo-phase {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  color: var(--muted);
+}
+
+.demo-phase.p2 {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.demo-phase.p0 {
+  animation: demo-phase0 var(--loop) linear infinite;
+}
+.demo-phase.p1 {
+  animation: demo-phase1 var(--loop) linear infinite;
+}
+.demo-phase.p2 {
+  animation: demo-phase2 var(--loop) linear infinite;
+}
+
+@keyframes demo-phase0 {
+  0%,
+  8%,
+  51%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  49% {
+    opacity: 1;
+  }
+}
+
+@keyframes demo-phase1 {
+  0%,
+  50%,
+  63%,
+  100% {
+    opacity: 0;
+  }
+  52%,
+  61% {
+    opacity: 1;
+  }
+}
+
+@keyframes demo-phase2 {
+  0%,
+  62%,
+  96%,
+  100% {
+    opacity: 0;
+  }
+  64%,
+  92% {
+    opacity: 1;
+  }
+}
+
+/* ── Steps ── */
+
+.intro-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container (min-width: 520px) {
+  .intro-steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.intro-steps li {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.intro-steps span:last-child {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.step-n {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ── Modes: what you say → what you get ── */
+
+.intro-modes {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container (min-width: 520px) {
+  .intro-modes {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.intro-modes li {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.intro-modes li:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.mode-text {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.mode-before,
+.mode-after {
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.mode-before {
+  margin-top: 6px;
+  color: var(--muted);
+  font-style: italic;
+  background: color-mix(in srgb, var(--line) 40%, transparent);
+}
+
+.mode-before::before {
+  content: "You say: ";
+  font-style: normal;
+  font-weight: 600;
+}
+
+.mode-after {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.mode-after::before {
+  content: "→ ";
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* ── Facts ── */
+
+.intro-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.intro-facts li {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.intro-facts li::before {
+  content: "✓ ";
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* No motion: show the finished demo, still. */
+@media (prefers-reduced-motion: reduce) {
+  .intro *,
+  .intro > * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .demo-wave,
+  .demo-phase {
+    opacity: 0;
+  }
+
+  .demo-phase.p2 {
+    opacity: 1;
+  }
+
+  .demo-filler {
+    background-size: 100% 1.5px;
+    opacity: 0.4;
+  }
+}

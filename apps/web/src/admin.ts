@@ -2,7 +2,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } fr
 import { apiErrorMessage, ApiFailure } from "./appMessages";
 import { authErrorMessage } from "./authMessages";
 import { webConfig } from "./config";
-import { resetPassword, webAuth } from "./webAuth";
+import { AUTH_UNAVAILABLE, resetPassword, tryWebAuth } from "./webAuth";
 import { byUser, formatInr, formatUsd, type AdminPrompts, type UserBreakdown } from "./adminData";
 import {
   countNew,
@@ -30,7 +30,8 @@ showPassword.addEventListener("change", () => {
 });
 
 const config = webConfig();
-const auth = webAuth(config);
+// Null when Firebase can't start (no key): the form then explains instead of doing nothing.
+const auth = tryWebAuth(config);
 
 const status = $<HTMLParagraphElement>("status");
 let user: User | null = null;
@@ -304,12 +305,17 @@ function signedIn(u: User): void {
 }
 
 // Coming back later: the saved sign-in is restored here, no password needed.
-onAuthStateChanged(auth, (u) => {
-  if (u) signedIn(u);
-});
+if (auth) {
+  onAuthStateChanged(auth, (u) => {
+    if (u) signedIn(u);
+  });
+} else {
+  show(AUTH_UNAVAILABLE, true);
+}
 
 $<HTMLFormElement>("signin-form").addEventListener("submit", (e) => {
-  e.preventDefault();
+  e.preventDefault(); // never a plain form post: that would put the password in the URL
+  if (!auth) return show(AUTH_UNAVAILABLE, true);
   show("Signing in…");
   signInWithEmailAndPassword(
     auth,
@@ -325,13 +331,14 @@ $<HTMLFormElement>("signin-form").addEventListener("submit", (e) => {
     .catch((err: unknown) => show(authErrorMessage((err as { code?: string }).code), true));
 });
 
-$<HTMLButtonElement>("reset").addEventListener(
-  "click",
-  () => void resetPassword(auth, $<HTMLInputElement>("email").value.trim(), show),
+$<HTMLButtonElement>("reset").addEventListener("click", () =>
+  auth
+    ? void resetPassword(auth, $<HTMLInputElement>("email").value.trim(), show)
+    : show(AUTH_UNAVAILABLE, true),
 );
 
 $<HTMLButtonElement>("signout").addEventListener("click", () => {
-  void signOut(auth).finally(() => {
+  void (auth ? signOut(auth) : Promise.resolve()).finally(() => {
     user = null;
     showAdmin(false);
     show("Signed out.");
