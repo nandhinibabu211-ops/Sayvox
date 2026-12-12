@@ -23,6 +23,9 @@ export const TTL_SECONDS = {
 
 export const keys = {
   rateLimit: (userId: string) => `rl:${userId}`,
+  /** Support messages: a bucket of their own, so they don't use up dictations. */
+  supportRate: (userId: string) => `rl:support:${userId}`,
+  supportDay: (userId: string, at: Date) => `support:day:${userId}:${utcDay(at)}`,
   quotaDay: (userId: string, at: Date) => `quota:day:${userId}:${utcDay(at)}`,
   quotaMonth: (userId: string, at: Date) => `quota:month:${userId}:${utcMonth(at)}`,
   settings: (userId: string) => `settings:${userId}`,
@@ -35,5 +38,11 @@ export const keys = {
   clientConfig: () => "cfg:client",
   presets: () => "cfg:presets",
   /** Every key that belongs to one user, for account deletion (Story 5.7). */
-  userPatterns: (userId: string) => [`rl:${userId}`, `quota:*:${userId}:*`, `settings:${userId}`],
+  userPatterns: (userId: string) => [
+    `rl:${userId}`,
+    `rl:support:${userId}`,
+    `quota:*:${userId}:*`,
+    `support:day:${userId}:*`,
+    `settings:${userId}`,
+  ],
 } as const;

@@ -64,6 +64,13 @@
       "when": 1796276395052,
       "tag": "0008_prompt_costs",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797059154730,
+      "tag": "0009_support_messages",
+      "breakpoints": true
     }
   ]
 }

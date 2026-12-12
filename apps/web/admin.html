@@ -32,39 +32,76 @@
       </section>
 
       <section id="admin-view" hidden>
-        <div class="row">
-          <h1>Users and cost per prompt</h1>
-          <button id="refresh" type="button" class="primary">Refresh</button>
-        </div>
-        <div class="tiles">
-          <div class="tile">
-            <div id="total-users" class="value">—</div>
-            <div class="name">Total users</div>
+        <nav class="tabs" role="tablist" aria-label="Admin sections">
+          <button id="tab-prompts" type="button" role="tab" aria-selected="true">Prompts</button>
+          <button id="tab-support" type="button" role="tab" aria-selected="false">
+            Support <span id="support-new" class="badge" hidden></span>
+          </button>
+        </nav>
+        <div id="prompts-view">
+          <div class="row">
+            <h1>Users and cost per prompt</h1>
+            <button id="refresh" type="button" class="primary">Refresh</button>
           </div>
-          <div class="tile">
-            <div id="users-with-prompts" class="value">—</div>
-            <div class="name">Users who submitted prompts</div>
+          <div class="tiles">
+            <div class="tile">
+              <div id="total-users" class="value">—</div>
+              <div class="name">Total users</div>
+            </div>
+            <div class="tile">
+              <div id="users-with-prompts" class="value">—</div>
+              <div class="name">Users who submitted prompts</div>
+            </div>
           </div>
+          <h2>Prompts per user</h2>
+          <div class="table-wrap">
+            <table id="summary">
+              <thead>
+                <tr>
+                  <th scope="col">User</th>
+                  <th scope="col" class="num">Prompts</th>
+                  <th scope="col" class="num">Total cost</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="hint">
+            Cost of a prompt = speech-to-text (audio seconds × rate) + AI rewrite (input tokens ×
+            input price + output tokens × output price), shown in ₹ with US$ below. ≈ marks older
+            prompts worked out at today's prices.
+          </p>
+          <div id="breakdown"></div>
         </div>
-        <h2>Prompts per user</h2>
-        <div class="table-wrap">
-          <table id="summary">
-            <thead>
-              <tr>
-                <th scope="col">User</th>
-                <th scope="col" class="num">Prompts</th>
-                <th scope="col" class="num">Total cost</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
+
+        <div id="support-view" hidden>
+          <div class="row">
+            <h1>Support messages</h1>
+            <label class="inline"
+              >Type
+              <select id="support-type">
+                <option value="">All</option>
+                <option value="problem">Problems</option>
+                <option value="feature">Feature ideas</option>
+              </select></label
+            >
+            <label class="inline"
+              >Status
+              <select id="support-status">
+                <option value="">All</option>
+                <option value="new">New</option>
+                <option value="seen">Seen</option>
+                <option value="done">Done</option>
+              </select></label
+            >
+            <button id="support-refresh" type="button" class="primary">Refresh</button>
+          </div>
+          <p class="hint">
+            Sent from the app's Profile → Support screen, newest first. Deleted with the user's
+            account.
+          </p>
+          <div id="support-list"></div>
         </div>
-        <p class="hint">
-          Cost of a prompt = speech-to-text (audio seconds × rate) + AI rewrite (input tokens ×
-          input price + output tokens × output price), shown in ₹ with US$ below. ≈ marks older
-          prompts worked out at today's prices.
-        </p>
-        <div id="breakdown"></div>
       </section>
 
       <p id="status" role="status" aria-live="polite"></p>

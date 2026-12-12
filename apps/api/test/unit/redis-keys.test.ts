@@ -17,6 +17,12 @@ describe("redis keys", () => {
   });
 
   it("lists every per-user key pattern for deletion", () => {
-    expect(keys.userPatterns(u)).toEqual([`rl:${u}`, `quota:*:${u}:*`, `settings:${u}`]);
+    expect(keys.userPatterns(u)).toEqual([
+      `rl:${u}`,
+      `rl:support:${u}`,
+      `quota:*:${u}:*`,
+      `support:day:${u}:*`,
+      `settings:${u}`,
+    ]);
   });
 });

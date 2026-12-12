@@ -11,6 +11,7 @@ import { registerRewriteRoutes, type RewriteDeps } from "./modules/rewrite/route
 import { registerSessionRoutes, type SessionDeps } from "./modules/session/routes";
 import { registerSettingsRoutes, type SettingsDeps } from "./modules/settings/routes";
 import { registerStreamProxy, type StreamDeps } from "./modules/stream/proxy";
+import { registerSupportRoutes, type SupportDeps } from "./modules/support/routes";
 import { registerTelemetryRoutes, type TelemetryDeps } from "./modules/telemetry/routes";
 import { DEFAULT_CORS_ORIGINS, registerCors } from "./plugins/cors";
 import { registerErrorHandling } from "./plugins/errors";
@@ -37,6 +38,8 @@ export interface BuildAppOptions {
   billing?: BillingDeps;
   /** GET /v1/admin/prompts; requires `auth` and an admin email. */
   admin?: AdminDeps;
+  /** POST /v1/support and the admin's /v1/admin/support; require `auth`. */
+  support?: SupportDeps;
   /** WebSocket /v1/stream: metered Scribe proxy (audit SEC-03); auth is the session ticket. */
   stream?: StreamDeps;
   /** Browser origins allowed to call the API (desktop webview, web app). */
@@ -58,6 +61,7 @@ export function buildApp({
   billing,
   stream,
   admin,
+  support,
   corsOrigins = DEFAULT_CORS_ORIGINS,
 }: BuildAppOptions): FastifyInstance {
   const app = Fastify({
@@ -116,6 +120,10 @@ export function buildApp({
     registerBillingRoutes(app, billing);
   }
   if (admin) registerAdminRoutes(app, admin);
+  if (support) {
+    if (!auth) throw new Error("support routes require auth");
+    registerSupportRoutes(app, support);
+  }
   if (stream) registerStreamProxy(app, stream);
 
   return app;

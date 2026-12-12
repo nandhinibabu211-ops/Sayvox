@@ -40,11 +40,13 @@ export async function takeRateToken(
   userId: string,
   capacityPerMinute: number,
   nowMs: number,
+  /** Which bucket; the dictation one unless another is named. */
+  bucket: (userId: string) => string = keys.rateLimit,
 ): Promise<RateLimitResult> {
   const [allowed, wait] = (await redis.eval(
     TOKEN_BUCKET,
     1,
-    keys.rateLimit(userId),
+    bucket(userId),
     capacityPerMinute,
     capacityPerMinute / 60_000,
     nowMs,
